@@ -92,3 +92,8 @@ A native speaker should still read the Spanish and Hindi.
 ## Status
 
 - 1 Dec 2026: the tap fix `b8945be`; the new notes and the build follow.
+- 1 Dec 2026, 05:16:04 IST (30 Nov 23:46:04Z): **submitted by the orchestrator**, draft `db5967a9-7077-4930-aa83-a91c83a8426f`, WAITING_FOR_REVIEW, releasing automatically once approved.
+  - **Checked first:**
+    - the draft holds only version 1.5.1 (`541fda5f`), with build 13 VALID;
+    - keywords, descriptions, promotional text, links, screenshots (the iMessage sets included) and the preview are identical to the live 1.5;
+    - What's New in all four languages names the tap fix and the new notes.
