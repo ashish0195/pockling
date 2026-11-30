@@ -195,101 +195,105 @@ enum ReminderPlan {
     /// Where a tapped reminder goes: the pet (GameHost's "open" event to the game).
     static let open = "pet"
 
-    static let titleLimit = 40
-    static let bodyLimit = 110
+    /// Short enough to read whole in a banner (the user's ask, 1 Dec 2026: much better and much quirkier). A title
+    /// fits 30 with a name of up to 8 letters, and never passes 36 with the longest a name can be (12, or
+    /// "Your Pockling").
+    static let titleLimit = 30
+    static let titleLimitLongestName = 36
+    static let bodyLimit = 90
 
     // MARK: The pool
 
-    /// The everyday lines: the wants (`when` hungry, sleepy, dirty, lonely or bored) and the invitations,
-    /// each kind walked through in this order. Quirky on purpose (the user's ask, 17 Nov 2026): little
-    /// absurd moments from the pet's day, in its own voice, at most one emoji each. The wants say only what
-    /// the game will show that evening: a hungry pet rubs its rumbling tummy and a sleepy one yawns
-    /// (actor.js `ask`). The invitations are whimsy about what's really in its room and its game: the rug, the
-    /// window and its stars and clouds, the shelf's cactus, the fairy lights, the bath's rubber duck, crumbs,
-    /// the hats in the closet, the stamp book, the walk's park and mud, the greeting (two hops, hearts), its
-    /// humming, the 🎤 talk-back and the photo card. No tips or promotions (Guideline 4.5.4).
+    /// The everyday lines (1.5.1): the wants (`when` hungry, sleepy, dirty, lonely or bored) and the invitations,
+    /// each kind walked through in this order. Quirky on purpose (the user's asks, 17 Nov and 1 Dec 2026): a hook
+    /// in every title, little absurd moments from the pet's day, the body in its own voice, at most one emoji. The
+    /// wants say only what the game will show that evening: a hungry pet rubs its rumbling tummy and a sleepy one
+    /// yawns (actor.js `ask`), and the food is the pet's own favourite. The invitations are whimsy about what's really
+    /// in its room and its game: the rug, the window and its sky and clouds, the shelf's cactus, the fairy lights,
+    /// the bath's rubber duck and towel, crumbs, the hats in the closet, the stamp book, the walk's park and mud,
+    /// the greeting (two hops, hearts), its humming, the 🎤 talk-back and the photo card. No tips or promotions
+    /// (Guideline 4.5.4).
     static let cycle: [ReminderLine] = [
-        ReminderLine(id: "sticker", title: "Today's sticker is a {sticker}",
-                     body: "Come and stick it in our stamp book. It comes with a handful of berries too!", when: .any),
-        ReminderLine(id: "hungry.favourite", title: "{name}'s tummy is rumbling",
-                     body: "Is it snack time yet? I'd love {food}. Just saying. 🍎", when: .hungry),
-        ReminderLine(id: "rug", title: "{name} redecorated (sort of)",
+        ReminderLine(id: "sticker", title: "Today's sticker: {sticker}",
+                     body: "Come stick it in our stamp book. It comes with a handful of berries too!", when: .any),
+        ReminderLine(id: "hungry.favourite", title: "{name}'s tummy said a word",
+                     body: "It said \"snack\". Pretty sure it means {food}. Right now, please.", when: .hungry),
+        ReminderLine(id: "rug", title: "{name} redecorated",
                      body: "The rug is the floor now. Big changes in my room. Come and see. 🙃"),
-        ReminderLine(id: "sleepy", title: "{name} can't stop yawning",
-                     body: "My eyes keep closing. Will you tuck me in for a cozy nap? 🌙", when: .sleepy),
-        ReminderLine(id: "face", title: "{name} practiced a new face",
-                     body: "It's the same face, but louder. Come and see it?"),
-        ReminderLine(id: "bored.games", title: "{name} is bored of being bored",
-                     body: "Fetch, Snack Drop or Hide and Seek? I'll even let you win. Maybe. 🎾", when: .bored),
+        ReminderLine(id: "sleepy", title: "{name} is yawning in cursive",
+                     body: "Fancy yawns. Big ones. Tuck me in before I yawn the lights out. 🌙", when: .sleepy),
+        ReminderLine(id: "secret", title: "{name} has a secret",
+                     body: "It's about the cloud outside my window. Only telling you in person. ☁️"),
+        ReminderLine(id: "bored.duck", title: "{name} challenged the duck",
+                     body: "To Hide and Seek. The duck is terrible at it. Play with me instead?", when: .bored),
         // The room's window shows the sky by the phone's clock: from 5 pm it turns to dusk (web/src/bake/room.js).
         ReminderLine(id: "window", title: "Sunset at {name}'s window",
-                     body: "The sky outside my window just went pink and orange. Come and watch it with me? 🌅"),
-        ReminderLine(id: "dirty.bath", title: "{name} could use a bath",
-                     body: "I'm a bit grubby. Soap, a rinse and the fluffy towel, please? The duck's waiting too. 🫧",
-                     when: .dirty),
+                     body: "The sky outside my window just went pink and orange. Watch it with me? 🌅"),
+        ReminderLine(id: "dirty.bath", title: "{name} found the mud. Again.",
+                     body: "Or the mud found me. A bubbly bath and the fluffy towel, please? 🫧", when: .dirty),
         ReminderLine(id: "crumb", title: "Breaking news from {name}",
-                     body: "I found a crumb. It's the best crumb. Come and see the crumb."),
-        ReminderLine(id: "hungry.snack", title: "Snack o'clock for {name}?",
-                     body: "My tummy just made a very small, very loud noise. Can we have a snack together?", when: .hungry),
-        ReminderLine(id: "walk", title: "{name} has a walk planned",
+                     body: "I found a crumb. It's the best crumb. You need to see this crumb."),
+        ReminderLine(id: "hungry.snack", title: "{name} hears a rumble",
+                     body: "It's coming from my tummy. It sounds a lot like {food}.", when: .hungry),
+        ReminderLine(id: "walk", title: "{name} planned a walk",
                      body: "Step one: the park. Step two: the mud. Step three: you'll see. 🐾"),
-        ReminderLine(id: "lonely", title: "{name} could use a cuddle",
-                     body: "I've missed you today. A long, slow stroke would make everything better. 💗", when: .lonely),
+        ReminderLine(id: "lonely", title: "{name} would like a pat",
+                     body: "One long, slow stroke. Maybe two. I'll do my happiest wiggle, promise. 💗", when: .lonely),
         ReminderLine(id: "questions", title: "{name} has questions",
                      body: "Mostly about snacks. One is about you."),
-        ReminderLine(id: "bored.hide", title: "Hide and Seek with {name}?",
-                     body: "I'll hide, you find me. Listen for my giggle! 🙈", when: .bored),
+        ReminderLine(id: "bored.hide", title: "{name} found a hiding spot",
+                     body: "It's a great one. You'll never find me. (Listen for the giggle.) 🙈", when: .bored),
         ReminderLine(id: "meeting", title: "{name} called a meeting",
                      body: "Attendees: me and the rubber duck. Agenda: you. 🦆"),
-        ReminderLine(id: "dirty.poof", title: "Bath time for {name}?",
-                     body: "Towel me dry and I poof up twice my size. It's my best trick! 🛁", when: .dirty),
+        ReminderLine(id: "dirty.poof", title: "{name} has a poofy plan",
+                     body: "Bath, rinse, fluffy towel. Then I poof up twice my size. Best trick ever. 🛁", when: .dirty),
         ReminderLine(id: "talk", title: "Say something to {name}",
-                     body: "Tap the 🎤 and talk to me. I'll say it back in my squeakiest little voice."),
-        ReminderLine(id: "hungry.note", title: "{name}'s tummy left you a note",
-                     body: "It just says \"rumble\". I think it means {food}.", when: .hungry),
-        ReminderLine(id: "spot", title: "{name} saved you the best spot",
-                     body: "It's on the rug. It's still warm. 💗"),
-        ReminderLine(id: "sleepy.echo", title: "{name} yawned so big it echoed",
-                     body: "Is it nap o'clock? My blanket and I are ready when you are. 🌙", when: .sleepy),
-        ReminderLine(id: "closet", title: "{name} is having a hat crisis",
-                     body: "The crown says royal. The wizard hat says wise. I can't decide. Come and help? 👑"),
-        ReminderLine(id: "dirty.dust", title: "{name} is now 60% dust bunny",
-                     body: "Okay, maybe not 60. A big bubbly bath would sort it out. 🫧", when: .dirty),
-        ReminderLine(id: "stars", title: "{name} tried to count the stars",
+                     body: "Tap the 🎤 and talk to me. I'll say it back in my squeakiest voice."),
+        ReminderLine(id: "hungry.note", title: "{name} wrote a menu",
+                     body: "Item one: {food}. Item two: also {food}. The kitchen opens when you do.", when: .hungry),
+        ReminderLine(id: "spot", title: "{name} kept your spot warm",
+                     body: "On the rug. It's extra toasty now. Come sit with me? 💗"),
+        ReminderLine(id: "sleepy.echo", title: "{name}'s yawn echoed",
+                     body: "Twice. Is it nap o'clock? My blanket and I are ready when you are. 🌙", when: .sleepy),
+        ReminderLine(id: "closet", title: "{name} has a hat crisis",
+                     body: "The crown says royal. The wizard hat says wise. Help me pick? 👑"),
+        ReminderLine(id: "dirty.dust", title: "{name}: 60% dust bunny",
+                     body: "Okay, maybe not 60. A big bubbly bath would sort it right out. 🫧", when: .dirty),
+        ReminderLine(id: "stars", title: "{name} tried counting stars",
                      body: "Got to three. Fell asleep. Help me with the rest tonight? ⭐"),
         ReminderLine(id: "lonely.cuddles", title: "{name} has spare cuddles",
-                     body: "I've been saving them up all day and they're piling up. Come and collect? 💗", when: .lonely),
+                     body: "I saved them up all day and they're piling up. Come collect a few? 💗", when: .lonely),
         ReminderLine(id: "cactus", title: "{name} befriended the cactus",
                      body: "We're very close. Not too close. It's a cactus. 🌵"),
+        ReminderLine(id: "bored.games", title: "{name} needs a game",
+                     body: "Fetch, Snack Drop or Hide and Seek? I'll even let you win. Maybe. 🎾", when: .bored),
         ReminderLine(id: "hello", title: "{name} rehearsed your hello",
                      body: "Two hops, some hearts, one very big smile. It's ready when you are. 💕"),
-        ReminderLine(id: "lights", title: "{name} guards the twinkly lights",
-                     body: "Not one has gone missing today. You're welcome. ✨"),
-        ReminderLine(id: "photo", title: "{name} is ready for a close-up",
-                     body: "Fur fluffed, best side found. Take my photo and make a little card? 📸"),
-        ReminderLine(id: "cloud", title: "{name} named a cloud after you",
-                     body: "Then it turned into a bunny. Still you, though. ☁️"),
+        ReminderLine(id: "lights", title: "{name} guards the lights",
+                     body: "Not one twinkly light went missing today. You're welcome. ✨"),
+        ReminderLine(id: "photo", title: "{name} is ready for a photo",
+                     body: "Fur fluffed, best side found. Take my picture and make a little card? 📸"),
         ReminderLine(id: "song", title: "{name} wrote you a song",
                      body: "It's mostly one note. It's a very good note. 🎵"),
     ]
 
     /// The day after a visit that kept a streak of two or more going.
-    static let streak = ReminderLine(id: "streak", title: "{n} days in a row with {name}!",
-                                     body: "Visit me today and we make it {next}. Today's sticker is waiting for our stamp book.",
+    static let streak = ReminderLine(id: "streak", title: "{n}-day streak with {name}",
+                                     body: "Visit today and we make it {next}. Today's sticker is waiting for our stamp book.",
                                      when: .any)
 
     /// When one more day of care would make it grow (catalog.js STAGES: Kid at 2 days, Grown at 7).
     static let growing: [String: ReminderLine] = [
         "kid": ReminderLine(id: "grow.kid", title: "{name} is nearly a kid!",
-                            body: "One more day of care and I won't be a baby any more. Shall we do it today? 🌟", when: .any),
+                            body: "One more day of care and I won't be a baby any more. Shall we? 🌟", when: .any),
         "grown": ReminderLine(id: "grow.grown", title: "{name} is nearly grown up!",
                               body: "One more day of care and I'll be all grown up. Shall we do it today? 🌟", when: .any),
     ]
 
     /// The third evening away, in place of that day's line. The game's own daily card says a pet that
     /// was missed "waited at the door".
-    static let comeback = ReminderLine(id: "comeback", title: "{name} keeps checking the door",
-                                       body: "It's been a few days. No rush, but a very fluffy hello is waiting whenever you're ready.",
+    static let comeback = ReminderLine(id: "comeback", title: "{name} is watching the door",
+                                       body: "No rush. A very fluffy hello is waiting whenever you're ready.",
                                        when: .any)
 
     /// Before an egg has hatched: the six eggs on the first screen, which wiggle by themselves.
@@ -298,16 +302,16 @@ enum ReminderPlan {
                      body: "Pick one, tap it until it cracks and meet the little friend inside. 🥚", when: .any),
         ReminderLine(id: "egg.patterns", title: "Spots, hearts, paws or stars?",
                      body: "Every egg holds a different Pockling. Which one will you hatch? 🥚", when: .any),
-        ReminderLine(id: "egg.wiggle", title: "The eggs are wiggling",
-                     body: "Somebody small and fluffy wants to meet you. Will you help them hatch?", when: .any),
+        ReminderLine(id: "egg.wiggle", title: "An egg wiggled. On purpose.",
+                     body: "Somebody small and fluffy wants to meet you. Help them hatch?", when: .any),
         ReminderLine(id: "egg.name", title: "Who will you hatch today?",
-                     body: "A Kitling, a Bunling, a Drakling... and you get to choose their name. 💕", when: .any),
+                     body: "A Kitling, a Bunling, a Drakling... and you choose their name. 💕", when: .any),
         ReminderLine(id: "egg.hello", title: "An egg wobbled. Twice.",
-                     body: "That's basically a hello. Come and say hello back? 🥚", when: .any),
+                     body: "That's basically a hello. Come say hello back? 🥚", when: .any),
     ]
 
     static let eggComeback = ReminderLine(id: "egg.comeback", title: "The eggs are still waiting",
-                                          body: "No rush. Six little friends are curled up inside, ready whenever you are.",
+                                          body: "No rush. Six little friends are curled up inside, ready when you are.",
                                           when: .any)
 
     /// Every line, for the tests.

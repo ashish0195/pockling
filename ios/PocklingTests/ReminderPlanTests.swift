@@ -183,7 +183,7 @@ struct ReminderPlanTests {
         let now = Self.date(17, 10)
         let plan = Self.plan(now: now, lastVisit: now, pet: Self.pet(at: now))
         #expect(plan.reminders.map { $0.line.id == "comeback" } == [false, false, true, false, false, false, false])
-        #expect(plan.reminders[2].title == "Mochi keeps checking the door")
+        #expect(plan.reminders[2].title == "Mochi is watching the door")
         let eggs = Self.plan(now: now, lastVisit: now, pet: nil)
         #expect(eggs.reminders[2].line.id == "egg.comeback")
     }
@@ -270,7 +270,7 @@ struct ReminderPlanTests {
         let today = ReminderPlan.gameDay(of: now, calendar: Self.india)
         let plan = Self.plan(now: now, lastVisit: now, pet: Self.pet(at: now, stampDay: today, streak: 4))
         #expect(plan.reminders[0].line.id == "streak")
-        #expect(plan.reminders[0].title == "4 days in a row with Mochi!")
+        #expect(plan.reminders[0].title == "4-day streak with Mochi")
         #expect(plan.reminders[0].body.contains("we make it 5."))
         #expect(plan.reminders.dropFirst().allSatisfy { $0.line.id != "streak" })
         // One day isn't a streak, and a stamp from before today means it's already broken.
@@ -297,13 +297,24 @@ struct ReminderPlanTests {
             for breed in breeds {
                 for day in 20_770..<20_800 {
                     var pet = Self.pet(at: Self.date(17, 10), streak: 999, breed: breed)
-                    pet.name = "Wwwwwwwwwwww"
+                    // A title fits 30 with a name of up to 8 letters, and 36 with the longest there can be.
+                    pet.name = "Wwwwwwww"
+                    #expect(ReminderPlan.fill(line, pet: pet, day: day).title.count <= ReminderPlan.titleLimit, "\(line.id)")
+                    for longest in ["Wwwwwwwwwwww", "Your Pockling"] {
+                        pet.name = longest
+                        let title = ReminderPlan.fill(line, pet: pet, day: day).title
+                        #expect(title.count <= ReminderPlan.titleLimitLongestName, "\(line.id): \(title)")
+                    }
                     let (title, body) = ReminderPlan.fill(line, pet: pet, day: day)
-                    #expect(title.count <= ReminderPlan.titleLimit, "\(line.id): \(title)")
                     #expect(body.count <= ReminderPlan.bodyLimit, "\(line.id): \(body)")
                     #expect(!title.contains("{") && !body.contains("{"))
                     for word in ["free", "price", "buy", "sale", "$"] {
                         #expect(!title.lowercased().contains(word) && !body.lowercased().contains(word), "\(line.id)")
+                    }
+                    // No guilt: the pet is glad to see you, never hurt that you were away.
+                    for word in ["miss you", "missed you", "sad", "lonely", "hurry", "last chance", "too late", "don't lose",
+                                 "forgot"] {
+                        #expect(!(title + " " + body).lowercased().contains(word), "\(line.id) says \(word)")
                     }
                 }
             }
@@ -321,6 +332,11 @@ struct ReminderPlanTests {
             }.count
         }
         for line in ReminderPlan.pool {
+            // The favourite food differs by breed, so a line about it shows no food of its own (1 Dec 2026: an 🍎
+            // went to pets that would rather have a fishy).
+            if line.body.contains("{food}") || line.title.contains("{food}") {
+                #expect(emoji(line.title) + emoji(line.body) == 0, "\(line.id)")
+            }
             for day in 20_770..<20_800 {
                 let (title, body) = ReminderPlan.fill(line, pet: Self.pet(at: Self.date(17, 10), streak: 12), day: day)
                 #expect(emoji(title) + emoji(body) <= 1, "\(line.id): \(title) / \(body)")
