@@ -114,6 +114,11 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
         }
         // didBecomeActive also asks for the push token again; it runs now if the app is already up.
         if UIApplication.shared.applicationState == .active { didBecomeActive() }
+        #if DEBUG
+        // Tap tests (tests/tap-test.sh): iOS's prompt at launch, so a script can allow notifications in any
+        // app the same way: -nineioAskAtLaunch YES
+        if defaults.bool(forKey: "nineioAskAtLaunch") { Task { _ = await requestPermission() } }
+        #endif
     }
 
     /// This install's ID: a random UUID kept on the phone.
@@ -639,23 +644,53 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
 
     // MARK: - UNUserNotificationCenterDelegate
 
+    //
+    // The completion-handler forms, never the async ones. An async delegate method finishes on Swift's
+    // cooperative thread pool, and UIKit does its completion work (the app's snapshot and state
+    // restoration) on whatever thread calls the completion handler. On iOS 27 that work asserts it is on
+    // the main thread, so tapping a notification crashed the app before it opened (found 1 Dec 2026:
+    // every tap that launched an app on iOS 27). Every completion handler here runs on the main thread.
+
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        let show = await MainActor.run { NineIO.shared.showInForeground(notification) }
-        return show ? [.banner, .list, .sound] : []
+                                            willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let shown = MainQueueBox(notification)
+        let finish = MainQueueBox(completionHandler)
+        Self.onMain {
+            let show = NineIO.shared.showInForeground(shown.value)
+            finish.value(show ? [.banner, .list, .sound] : [])
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
-                                            didReceive response: UNNotificationResponse) async {
+                                            didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let tapped = MainQueueBox(response)
+        let finish = MainQueueBox(completionHandler)
+        Self.onMain {
+            NineIO.shared.notificationOpened(tapped.value)
+            finish.value()
+        }
+    }
+
+    /// A notification the player tapped: counted (`notif_open`), sent at once, and its `open` key handed
+    /// to `onOpen`. The delegate above calls it; so can an app delegate that held a tap until NineIO
+    /// started (PuzzleShell's launch relay). Main thread only.
+    func notificationOpened(_ response: UNNotificationResponse) {
         let notification = response.notification
         let meta = notification.request.content.userInfo["9io"] as? [String: Any]
-        let kind = Self.kind(of: notification)
         let id = meta?["id"] as? String ?? notification.request.identifier
-        let open = meta?["open"] as? String
-        await MainActor.run {
-            NineIO.shared.track("notif_open", ["kind": kind, "id": id])
-            NineIO.shared.flush()
-            NineIO.shared.onOpen?(open)
+        track("notif_open", ["kind": Self.kind(of: notification), "id": id])
+        flush()
+        onOpen?(meta?["open"] as? String)
+    }
+
+    /// Runs `work` on the main thread: now if this is it, or else next on the main queue.
+    nonisolated static func onMain(_ work: @escaping @MainActor @Sendable () -> Void) {
+        if Thread.isMainThread {
+            MainActor.assumeIsolated { work() }
+        } else {
+            DispatchQueue.main.async { MainActor.assumeIsolated { work() } }
         }
     }
 
@@ -874,4 +909,11 @@ enum LiveValue: Codable, Hashable, Sendable {
         if case .list(let value) = self { return value }
         return nil
     }
+}
+
+/// Carries what a delegate method was given onto the main queue, where alone it's used. UIKit's
+/// notification types and completion handlers aren't marked Sendable.
+struct MainQueueBox<Value>: @unchecked Sendable {
+    let value: Value
+    init(_ value: Value) { self.value = value }
 }
