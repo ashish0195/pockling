@@ -66,8 +66,8 @@ The lines are in `ios/Pockling/ReminderPlan.swift`. Some of them:
   save from the 1.4 tests (a kitling with a made-up look).
   - All 5 data files byte-identical (Mochi's save included), and all 8 preference keys kept.
   - On the upgraded app, both taps pass with no setup.
-- **Unit:** `ReminderPlanTests` updated: the new limits, no guilt words, no emoji in the food lines, and the new
-  titles.
+- **Unit:** 28 native tests, 0 failures (iOS 27.2 simulator). `ReminderPlanTests` updated: the new limits, no guilt
+  words, no emoji in the food lines, and the new titles.
 - **Not checked:**
   - a real iPhone;
   - taps from Notification Center and the Lock Screen, which open no app when XCUITest taps them on the iOS 27.2
@@ -89,11 +89,41 @@ What's New (no emoji, which App Store Connect refuses there; no price words):
 
 A native speaker should still read the Spanish and Hindi.
 
+## The build
+
+Archived unsigned from `083d048` (`ios/build/release-1.5.1/`, git-ignored). The extensions were signed ad hoc with
+their entitlements (the App Group), then the app with `aps-environment production` and the App Group, then the
+archive was exported with automatic signing. The IPA:
+- 21,420,693 bytes;
+- 1.5.1 (13) on the app, the widget and the Messages extension, each Apple Distribution 9X9HQVQ78G;
+- `get-task-allow` false; push production and `group.app.pockling.Pockling` on the app;
+- the new lines are in the binary.
+
 ## Status
 
-- 1 Dec 2026: the tap fix `b8945be`; the new notes and the build follow.
+- 1 Dec 2026: the tap fix `b8945be`, the new notes `083d048`.
+- 1 Dec 2026, under the user's standing instruction to keep fixing and pushing fixes live:
+  - 04:44 IST: build 13 uploaded (`xcodebuild -exportArchive`, destination upload).
+  - Version 1.5.1 `541fda5f-60be-4ed6-ac93-06d0ab5d29d6` created through iris (POST appStoreVersions). It copied
+    1.5's localizations, media (the iMessage sets too), review details, copyright (2026 9io) and release type
+    (AFTER_APPROVAL).
+  - What's New set in en-US, en-GB, es-MX and hi and read back identical; no price word in What's New or the
+    promotional text.
+  - Review notes (`appStoreReviewDetails` `047c24cf`): a first line for 1.5.1 (the crash fix and the new notes),
+    with 1.3's widget paragraph shortened to stay under the cap; 3,988 characters, read back identical.
+  - Build 13 (`966fa592-ba4b-44a4-b057-dba5731769e7`) is VALID, with no non-exempt encryption; its signed
+    entitlements in App Store Connect have `aps-environment` production and the App Group. Attached to 1.5.1.
+  - **Draft submission `db5967a9-7077-4930-aa83-a91c83a8426f`**: one item, version 1.5.1 with build 13,
+    READY_FOR_REVIEW. The orchestrator checked and submitted it (below).
 - 1 Dec 2026, 05:16:04 IST (30 Nov 23:46:04Z): **submitted by the orchestrator**, draft `db5967a9-7077-4930-aa83-a91c83a8426f`, WAITING_FOR_REVIEW, releasing automatically once approved.
   - **Checked first:**
     - the draft holds only version 1.5.1 (`541fda5f`), with build 13 VALID;
     - keywords, descriptions, promotional text, links, screenshots (the iMessage sets included) and the preview are identical to the live 1.5;
     - What's New in all four languages names the tap fix and the new notes.
+- **Re-tested on the shipped code** (`083d048`, Release), 1 Dec 2026 about 05:41 IST, upgraded from the live
+  1.5 (12) with notifications allowed and Mochi's save:
+  - all 5 data files byte-identical and all 8 preference keys kept;
+  - both taps open the pet's page.
+
+  Earlier runs on a Mac at a load average of 50 to 70 missed taps whose banners retracted before the test found
+  them. The rerun was done on a quieter Mac.
