@@ -127,3 +127,4 @@ archive was exported with automatic signing. The IPA:
 
   Earlier runs on a Mac at a load average of 50 to 70 missed taps whose banners retracted before the test found
   them. The rerun was done on a quieter Mac.
+- Expedited review requested on the user's "Yes, request it" (about 13:46 IST on 1 Dec). Apple confirmed: "We'll expedite review for Pockling: Cute Virtual Pet." The first send got a 503 from developer.apple.com, and the second went through.
