@@ -1,4 +1,4 @@
-# Featuring nominations, December 2026 (drafts, not submitted)
+# Featuring nominations, December 2026 (submitted 1 Dec)
 
 On 1 Dec 2026 the user asked why Pockling stays at about three downloads a day. The answer was reach: in the
 30 days to 29 Nov it was shown about a twentieth as often as Bitfold, while converting better. Pockling had
@@ -6,11 +6,14 @@ never been nominated for featuring; Bitfold 1.3 and Super Over 1.1 had. The user
 
 Both nominations were saved as **drafts** on 1 Dec 2026 at 19:28 IST, through App Store Connect's own API from
 the web session (iris). They were read back identical (SHA-256 of the description and Helpful Details below).
-They are messages to Apple in our own words, so **Submit Nomination waits for the user's OK** in the
-pockling-duo session.
+They are messages to Apple in our own words, so they waited for the user's OK.
+
+**Submitted** on the user's "Yes, submit both" (pockling-duo session) on 1 Dec 2026 at 19:33 IST
+(14:03:18Z and 14:03:20Z), by setting `submitted: true` on each. Read back afterwards: both SUBMITTED, the text
+unchanged, the event still attached.
 
 App Store Connect › Pockling › Distribution › Featuring › Nominations
-(`apps/6829163472/distribution/nominations`) lists them under Drafts.
+(`apps/6829163472/distribution/nominations`) lists them under Submitted.
 
 Apple recommends submitting at least three weeks ahead. The festival starts in two weeks, so it's late.
 
@@ -20,7 +23,7 @@ Apple recommends submitting at least three weeks ahead. The festival starts in t
 |---|---|
 | Name | Pockling: the Snow Festival |
 | Nomination ID | `a6ce47ba-7c00-427a-8f11-f0941bfe388e` |
-| State | Draft |
+| State | Submitted, 1 Dec 2026 at 19:33 IST |
 | Type | New Content |
 | Publish dates | 15 Dec 2026 to 14 Jan 2027, 12:00 UTC (17:30 IST), the event's start and end |
 | Related apps | Pockling only |
@@ -46,7 +49,7 @@ Apple recommends submitting at least three weeks ahead. The festival starts in t
 |---|---|
 | Name | Pockling 1.5: make your own pet and take it everywhere |
 | Nomination ID | `c3e41ba9-eea4-40c3-88bc-882cad2ca1e1` |
-| State | Draft |
+| State | Submitted, 1 Dec 2026 at 19:33 IST |
 | Type | App Enhancements |
 | Publish dates | 2 Dec 2026 to 14 Jan 2027, 12:00 UTC: 1.5 is already live, so any time in the window |
 | Related apps | Pockling only |
