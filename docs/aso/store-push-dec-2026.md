@@ -46,6 +46,9 @@ folder's `store-push-dec-2026.md`.
   iPad and iPhone Duo sets are as copied. Season: 15 Dec to 14 Jan; hide it after. Once approved, its link is
   `https://apps.apple.com/app/id6829163472?ppid=fff4bb9f-ddfa-4c04-9a67-0536cf27b591`, for the blog's festival post
   (games-content session) and the web game's App Store link during the festival.
+  - **Submitted by the orchestrator** on 2 Dec 2026 at 19:04 IST (13:34Z), after checking every language, the link
+    and the shots: submission `7bded541-0630-4903-b43c-163c9657468c`, WAITING_FOR_REVIEW (beside the event's own
+    submission). **Hide the page after 14 Jan** (custom page visibility off), when the festival ends.
 
 
 ## Baseline: 1 to 30 November 2026
