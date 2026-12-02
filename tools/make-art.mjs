@@ -61,6 +61,22 @@ if (process.argv[2] === 'makeover') {
   process.exit(0);
 }
 
+// The Snow Festival custom product page's iPhone screenshots: the game itself, full screen, from
+// tools/store-shots.mjs's snow-page moments on a 402 x 874 phone at 3x (1206 x 2622, the live 6.3" set's size),
+// as JPEGs. Only the JPEGs go to <out dir>; the screenshots stay in tools/.art/phone-6.3.
+//   node tools/make-art.mjs snow-page <out dir>
+if (process.argv[2] === 'snow-page') {
+  const dest = process.argv[3];
+  const shots = [['01-snow-at-the-window', 'snow-page-window'], ['02-snowy-walk', 'snow-page-walk'], ['03-winter-outfits', 'snow-page-outfits']];
+  execFileSync('node', [join(root, 'tools/store-shots.mjs'), out, 'phone-6.3', '3', ...shots.map(([, moment]) => moment)], { stdio: 'inherit' });
+  for (const [name, moment] of shots) {
+    const flat = join(out, `${name}-rgb.png`);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', join(out, 'phone-6.3', `${moment}.png`), '-pix_fmt', 'rgb24', flat]);
+    execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '90', flat, '--out', join(dest, `${name}.jpg`)], { stdio: 'ignore' });
+  }
+  process.exit(0);
+}
+
 const icon = await snap('icon-1024', 'icon', 1024, 1024);
 const sips = (...args) => execFileSync('sips', args, { stdio: 'ignore' });
 const web = join(root, 'web');

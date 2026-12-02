@@ -1,7 +1,7 @@
 // Captures the App Store's raw screens, frame by frame so software GL doesn't matter: each moment is staged
 // with the game's own hooks, on a phone or iPad sized page with the real safe areas. tools/store-frame.mjs
 // then sets them in a device with a headline. Needs the dev server.
-//   node tools/store-shots.mjs <out dir> <phone|ipad> [dpr] [moment names...]
+//   node tools/store-shots.mjs <out dir> <phone|phone-6.3|ipad> [dpr] [moment names...]
 // The iPhone Duo's are the real app on its simulator instead, staged the same way through the app's
 // Debug-only driver (tools/sim-drive.mjs): a Debug build installed and running, the Duo open and standing
 // like a laptop (portrait), and its udid in DUO:
@@ -16,6 +16,9 @@ const DEVICES = {
   // iPhone Pro Max and iPad Pro 13, the sizes the store's largest slots want.
   phone: { width: 440, height: 956, dpr: 3, safe: [62, 34] },
   ipad: { width: 1032, height: 1376, dpr: 2, safe: [32, 20] },
+  // The iPhone 17 Pro, the size of the live 6.3" set (1206 x 2622), for screens that go up full-bleed as they
+  // are, with no device or headline (the Snow Festival's custom page: tools/make-art.mjs snow-page).
+  'phone-6.3': { width: 402, height: 874, dpr: 3, safe: [62, 34] },
   // The inner screen of an open iPhone Duo, display 3 to simctl.
   duo: { sim: true, display: 3 },
 };
@@ -147,6 +150,16 @@ const pressGlass = (pet) => async (d) => {
     __run(1.05);
   })()`);
 };
+
+/** The Snow Festival at home (1.4.1, festival.js): snow past the window and today's snowflake waiting there. */
+const snowHome = (pet, hour = 10) => async (d) => {
+  await open(d, `demo=home&${pet}&hour=${hour}&days=12&tummy=85&love=90&fun=80&energy=90&clean=95&festival=on`);
+  await d.js(`(() => { T.scene.idleIn = 1e9; __game.ui.festivalChanged(); T.scene.festivalUpdate(); __game.actor.relax('happy'); __run(2.2); })()`);
+};
+
+// The Snow Festival's custom product page (tools/make-art.mjs snow-page) has the same pet in all three shots: the
+// Make Your Own Pet event's Cubling, made over in Ocean with a bunny's ears, a dragon's tail and little wings.
+const SNOW_PET = 'breed=cubling&coat=milktea&look=palette:ocean,ears:bunling,tail:drakling,wings:1,iris:violet';
 
 const MOMENTS = {
   /** Stroking the head: purring, hearts all over. */
@@ -318,10 +331,7 @@ const MOMENTS = {
   },
 
   /** The Snow Festival (1.4.1, festival.js): snow past the window, today's snowflake waiting, a winter hat on. */
-  async 'snow-home'(d) {
-    await open(d, 'demo=home&breed=kitling&coat=peach&hour=10&days=12&tummy=85&love=90&fun=80&energy=90&clean=95&head=santa&festival=on');
-    await d.js(`(() => { T.scene.idleIn = 1e9; __game.ui.festivalChanged(); T.scene.festivalUpdate(); __game.actor.relax('happy'); __run(2.2); })()`);
-  },
+  'snow-home': snowHome('breed=kitling&coat=peach&head=santa'),
 
   /** The festival's card part-way: three snowflakes, the beanie earned. */
   async 'snow-card'(d) {
@@ -350,6 +360,53 @@ const MOMENTS = {
       if (f) s.scroll = f.x - __game.actor.x - 150 * __game.view.u;
       __run(1.6);
     })()`);
+  },
+
+  /** Snow Festival page 1: at dusk, snow past the window and today's snowflake there; the Cozy beanie and Red scarf on. */
+  'snow-page-window': snowHome(`${SNOW_PET}&head=beanie&neck=scarf`, 18.5),
+
+  /**
+   * Snow Festival page 2: the park turned white, the Winter hat and Red scarf on. A finger held ahead walks the pet
+   * (so the hint has gone) until the day's first snowflake on the path is a few steps away, a berry before it; then
+   * the finger lets go (and the lead with it), and the pet is still slowing down.
+   */
+  async 'snow-page-walk'(d) {
+    await open(d, `demo=walk&${SNOW_PET}&hour=11&days=12&energy=90&head=santa&neck=scarf&festival=on`);
+    await d.js(`(() => {
+      const s = T.scene, g = __game, v = g.view, u = v.u;
+      const ahead = (o) => o.x - s.scroll - g.actor.x;
+      const x = v.w * 0.92, y = v.h * 0.62;
+      T.down(x, y);
+      for (let i = 0; i < 1800; i++) {
+        __run(1 / 30, () => T.move(x, y));
+        const f = s.objects.find((o) => o.kind === 'flake' && ahead(o) > 0);
+        if (f && ahead(f) < 215 * u) break;
+      }
+      T.up(x, y);
+      __run(0.4);
+    })()`);
+  },
+
+  /**
+   * Snow Festival page 3: dressed for it, at dusk, with all three of the festival's clothes earned: the Winter hat and
+   * Red scarf on, and the Closet open at Neck. That tab is short enough to leave the whole pet in view, where Hats
+   * lifts its ears up under the top bar.
+   */
+  async 'snow-page-outfits'(d) {
+    await open(d, `demo=home&${SNOW_PET}&hour=18.5&days=12&tummy=80&love=90&fun=80&energy=90&clean=95&head=santa&neck=scarf&festival=on`);
+    await d.js(`(() => {
+      const s = __game.state;
+      s.owned.outfits.push('beanie', 'santa', 'scarf');
+      s.festivals = { 'snow-festival-demo': { flakes: 7, window: [], walk: {}, given: ['beanie', 'santa', 'scarf'] } };
+      T.scene.idleIn = 1e9;
+      __game.ui.festivalChanged();
+      T.scene.festivalUpdate();
+      __run(0.4);
+      __game.ui.on_closet(document.body, 'neck');
+      __game.actor.relax('happy');
+      __run(1.8);
+    })()`);
+    await d.sleep(500);
   },
 
   /** Make it yours (1.4): the studio just after hatching, a pet like no other on the stage. */

@@ -34,6 +34,18 @@ folder's `store-push-dec-2026.md`.
 - **Submitted by the orchestrator** on 2 Dec 2026 at 18:42 IST (13:12Z), after checking every language's text, dates,
   badge, deep link, territories and art: submission `fc2c7325-6922-4c3d-8121-dc95c72436dd`, WAITING_FOR_REVIEW, holding
   the "Make Your Own Pet" event (`6841965085`).
+- **Custom product page "Snow Festival" created, not submitted** (the orchestrator's choice, 2 Dec): page
+  `fff4bb9f-ddfa-4c04-9a67-0536cf27b591`, PREPARE_FOR_SUBMISSION, copied from the live 1.5.1's media, deep link
+  `pockling://snowfestival`, the December promotional text in en-US, en-GB, es-MX and hi (read back identical). Its
+  iPhone set leads with three new real captures, then make, widget, glass, dress, walk, love, feed (bath, talk and sleep
+  made room): `docs/aso/store/events/snow-festival-page/01-snow-at-the-window.jpg` (475,679 bytes, SHA-256
+  `2fcc0fe9a41e…`), `02-snowy-walk.jpg` (323,381, `ae745f0522c8…`), `03-winter-outfits.jpg` (403,545, `dd6e212c8be3…`),
+  all 1206×2622 from the web game with the festival on (`node tools/make-art.mjs snow-page …`, new in
+  `tools/make-art.mjs` and `tools/store-shots.mjs`; README in that folder): Mochi at home with snow at the window, on a
+  snow-white walk, and in the Closet with the Red scarf (the numbers there are in-game berries, earned by playing). The
+  iPad and iPhone Duo sets are as copied. Season: 15 Dec to 14 Jan; hide it after. Once approved, its link is
+  `https://apps.apple.com/app/id6829163472?ppid=fff4bb9f-ddfa-4c04-9a67-0536cf27b591`, for the blog's festival post
+  (games-content session) and the web game's App Store link during the festival.
 
 
 ## Baseline: 1 to 30 November 2026
