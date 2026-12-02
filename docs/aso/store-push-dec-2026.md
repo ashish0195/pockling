@@ -31,6 +31,9 @@ folder's `store-push-dec-2026.md`.
   Makeover, from the background, on a cold start), no crash; Makeover is in the home menu and opens the studio.
 - **Small bug seen:** on a first launch, the "Your first stamp" card stays on top after a visit link switches scenes
   (its button still closes it). In the next-builds checklist.
+- **Submitted by the orchestrator** on 2 Dec 2026 at 18:42 IST (13:12Z), after checking every language's text, dates,
+  badge, deep link, territories and art: submission `fc2c7325-6922-4c3d-8121-dc95c72436dd`, WAITING_FOR_REVIEW, holding
+  the "Make Your Own Pet" event (`6841965085`).
 
 
 ## Baseline: 1 to 30 November 2026
