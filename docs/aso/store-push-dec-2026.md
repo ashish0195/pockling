@@ -1,9 +1,9 @@
 # December 2026 store push: Pockling
 
 Started 2 Dec 2026 in the session "store push" (started by the orchestrator, `local_6469bc11`) after the user asked for
-"a big push for downloads" on 2 Dec. App Store ID 6829163472. The shared baseline for all seven apps, the keyword-rank
-snapshot and the Search Ads plan are in the side-session notes folder (`store-push-dec-2026.md`,
-`aso/snap-2026-12-02/`, `search-ads-plan-dec-2026.md`).
+"a big push for downloads" on 2 Dec. App Store ID 6829163472. The shared baseline for all seven apps and the keyword-rank
+snapshot are in the side-session notes folder (`store-push-dec-2026.md`, `aso/snap-2026-12-02/`). No paid ads: the
+user decided "no ads for now" on 2 Dec, so the Search Ads plan first drafted here was dropped.
 
 Nothing in this file was submitted to Apple. Promotional text needs no review and was applied; everything under
 "Drafts" waits for the orchestrator and the user.
@@ -76,17 +76,24 @@ The Snow Festival and 1.5 nominations were submitted on 1 Dec; no new nomination
 
 | Localization | Name | Subtitle | Keywords now | Keywords for the next version (chars) |
 |---|---|---|---|---|
-| en-US | Pockling: Cute Virtual Pet | Create Your Own Cozy Pet | kitten,puppy,custom,design,cat,dog,bunny,fox,dragon,bear,kawaii,hatch,egg,talking,dress,up,widget | `kitten,puppy,cat,bunny,dragon,custom,design,maker,creator,stickers,kawaii,hatch,egg,talking,widget` (98) |
-| en-GB | Pockling: Cute Virtual Pet | Create Your Own Cozy Pet | kitten,puppy,custom,design,cosy,cat,dog,bunny,rabbit,fox,dragon,bear,kawaii,hatch,egg,talking,widget | `kitten,puppy,cat,bunny,dragon,custom,design,maker,creator,stickers,cosy,kawaii,hatch,egg,widget` (95) |
+| en-US | Pockling: Cute Virtual Pet | Create Your Own Cozy Pet | kitten,puppy,custom,design,cat,dog,bunny,fox,dragon,bear,kawaii,hatch,egg,talking,dress,up,widget | `kitten,puppy,cat,bunny,dragon,fox,custom,design,maker,creator,stickers,kawaii,hatch,egg,widget` (94) |
+| en-GB | Pockling: Cute Virtual Pet | Create Your Own Cozy Pet | kitten,puppy,custom,design,cosy,cat,dog,bunny,rabbit,fox,dragon,bear,kawaii,hatch,egg,talking,widget | `kitten,puppy,cat,bunny,rabbit,dragon,fox,custom,design,maker,creator,stickers,cosy,hatch,egg,widget` (99) |
 
-- **Dropped:** `dog`, `fox`, `bear`, `dress`, `up` (big generic searches with apps of 40K–500K ratings), `talking` in
-  English (U.K.) only, to make room, and `rabbit` (same as `bunny`).
+- **Dropped:** `dog`, `bear`, `dress`, `up`, `talking` (big generic searches with apps of 40K–500K ratings), and
+  `kawaii` in English (U.K.) only, to make room.
+- **Kept on purpose:** `cat`, `bunny`, `rabbit`, `dragon` and `fox`, which the Kitten, Bunny and Dragon pages use.
 - **Added:** `maker`, `creator`, `stickers` (1.5's iMessage stickers; "pet stickers": every top-3 app has under 25
   ratings).
 - **Note:** keywords aren't Pockling's main problem. It ranks for nothing, even its subtitle's "cozy pet", because
-  search ranking also weighs downloads and ratings. Installs from ads and events, and the first ratings, come first.
+  search ranking also weighs downloads and ratings. Installs from events and links, and the first ratings, come
+  first.
 - **US slots:** as for Bitfold, Korean and Vietnamese localizations would add 200 keyword characters to US search
   (`virtual,pet,cute,game,kitten,puppy,bunny,custom,design,maker,cozy,widget,stickers` style phrases). Optional.
+- **Keep the custom pages' words.** A custom page can only use search keywords that are in the version's keyword
+  field, and dropping one silently takes it off the page. Every word the live pages use stays in the drafts above:
+  Kitten: cat (es-MX gato, gatito; hi बिल्ली, kitten). Bunny: bunny (en-GB also rabbit; es-MX conejo; hi खरगोश, bunny). Dragon: dragon, fox (`custom-pages-1.3.md`). Before saving new fields, read each page's keywords from App Store Connect
+  (`GET /iris/v1/appCustomProductPageLocalizations/{id}/searchKeywords`), because pages got new versions since
+  those records, and "Create New Version" on a page doesn't copy its keywords.
 
 ## Draft: rating prompt fixes for the next build
 
@@ -108,20 +115,17 @@ The Snow Festival and 1.5 nominations were submitted on 1 Dec; no new nomination
 - No app breaks guideline 5.6.1: only the system prompt, no "do you like it?" question, no incentive. Each ask logs
   `review_ask {at, days}`, so the change can be measured per day-2 install.
 
-## Draft: Apple Ads (Search Ads) test, Pockling's part
+## Draft: custom product pages for organic traffic
 
-Exact match, Search results only, Search Match off. Bids are maximum cost per tap (CPT) in US dollars. The
-budgets are this app's share of the two total budgets in `search-ads-plan-dec-2026.md` (notes folder).
+No ads (the user's "no ads for now", 2 Dec 2026). These pages are for people who arrive by a link from our own sites,
+shares and posts, where a page that matches what they just saw converts better than the default page. Each goes to
+App Review on its own (no new build), shows in App Analytics › Product Pages, and can be hidden after its season.
 
-| Campaign | Storefronts | Daily cap at $10/day | at $25/day | Ad group | Custom product page | Keywords (max CPT) |
-|---|---|---|---|---|---|---|
-| Pockling US | US | $2.00 | $4.00 | Brand | default page | pockling $0.40, pockling pet $0.40, pockling virtual pet $0.40, pocklings $0.40 |
-|  |  |  |  | Make your own pet | Dragon (`3d76ee1a`) | create your own pet $1.00, design your own pet $1.00, make your own pet $1.00, custom pet $0.80, pet creator $0.80, pet maker $0.80 |
-|  |  |  |  | Cozy pet | Kitten (`9b4a82bb`) | cozy pet $0.90, cute virtual pet $1.00, virtual pet cat $0.90, tiny pet $0.70, fluffy pet $0.70, kawaii pet $0.70 |
-|  |  |  |  | Bunny | Bunny (`84b78ac8`) | bunny game $0.80, virtual bunny $0.70, pet bunny game $0.70 |
-| Pockling IN | India | $1.00 | $2.00 | Pets | Kitten (`9b4a82bb`) | virtual pet $0.25, cute pet game $0.25, pet game $0.20, cat game $0.20, virtual pet cat $0.25, kids pet game $0.20, pockling $0.15 |
-| Pockling UK/AU/CA | UK, Australia, Canada | off | $1.00 | Brand and creator | Dragon (`3d76ee1a`) | pockling $0.40, create your own pet $0.80, cozy pet $0.70, cute virtual pet $0.80 |
+| Page | When | First shots | Promotional text (English) | Deep link (iOS 18+) | Where the links come from |
+|---|---|---|---|---|---|
+| Snow Festival | Seasonal, 8 Dec to 14 Jan, then hidden | Snow at the window, a snowy walk in the park, the Cozy beanie, Winter hat and Red scarf on a pet, then the studio and the widget. From the web build with the festival on (`node tools/make-art.mjs`, as the event art was made) or simulator captures. | Snow Festival, Dec 15 to Jan 14: snow at your pet's window, a white park, and snowflakes to catch for two cozy hats and a scarf. Make a pet all your own. No ads. (161) | `pockling://snowfestival` | the web game's App Store link during the festival (`web/src/ui/hud.js`), the blog's festival post and the festival's social videos |
+| From the browser | Ongoing | What the app adds to the web game: the Home Screen and Lock Screen widget (shot 02), Messages stickers, the nap Live Activity, then the studio. | Your pet, on your iPhone: on the Home Screen and Lock Screen, in Messages stickers and napping in the Dynamic Island. Hatch it, make it yours. No ads, ever. (156) | `pockling://pet` | the web game's App Store links (`web/src/ui/hud.js`, `web/guide/index.html`), with `&ppid=` and `ct=pockling_web` |
 
-Pockling gets the largest share: it converts best once seen (3.1% of impressions), and in the US and UK its own name
-can't be found without an ad. Check that each custom page has the storefront's language (English (U.K.) for the UK
-and India campaigns) before attaching it to an ad.
+Other languages: translate each promotional text as the version's December text was, within 170 characters. No
+search keywords needed (they're link pages); if wanted, they can only use words already in the keyword fields.
+Links on our sites belong to the content session's files: hand them the page ids once Apple approves the pages.
