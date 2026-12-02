@@ -14,6 +14,8 @@
   import { defineOutfits } from '../web/src/bake/outfits.js';
   import { defineFx } from '../web/src/bake/fx.js';
   import { makeCanvas } from '../web/src/bake/paint.js';
+  import { PALETTES } from '../web/src/catalog.js';
+  import { reachOf } from '../web/src/fold.js';
 
   const q = new URLSearchParams(location.search);
   const mode = q.get('mode') ?? 'icon';
@@ -60,6 +62,8 @@
   };
 
   let bg;
+  // Studio buttons to set over the picture, in the game's own styles: { html, top, scale }.
+  let row = null;
   if (mode === 'icon') {
     bg = backdrop((x) => {
       const r = x.createRadialGradient(W * 0.5, H * 0.42, W * 0.08, W * 0.5, H * 0.5, W * 0.8);
@@ -247,6 +251,78 @@
     for (const [spec, side, face] of crew) {
       add(spec, W / 2 + side * gap, feet - (side ? back + 6 * k : 0), big * (side ? small : 1), face);
     }
+  } else if (mode === 'makeover-card' || mode === 'makeover-details') {
+    // "Make Your Own Pet", the App Store in-app event for the studio (1.4, ui/studio.js): the card (1920 x 1080)
+    // and the details page (1080 x 1920). Both stand on the studio's own stage, and every pet wears a look the
+    // studio makes (catalog.js, "Make it yours"). On the card, a pet with little wings mid-design, over the
+    // studio's colour row with its palette chosen; on the details page, four pets made in the studio. No words,
+    // prices or logos: the App Store sets the badge, name and short description over the lower third (and the
+    // app's icon in the card's top right corner), so the pets and the row stay above that line and clear of
+    // that corner.
+    const tall = mode === 'makeover-details';
+    const k = Math.min(W, H) / 1080;
+    // The stage as scenes/hatch.js bakeBackground paints it, for a screen of this shape (a phone standing up,
+    // or one on its side), stretched to fill as the game draws it.
+    const [vw, vh] = tall ? [440, 782] : [960, 540];
+    bg = backdrop((x) => {
+      const [c, s] = makeCanvas(vw, vh);
+      const sky = s.createLinearGradient(0, 0, 0, vh);
+      sky.addColorStop(0, '#fff0dd');
+      sky.addColorStop(0.55, '#ffe0e4');
+      sky.addColorStop(1, '#e2dcff');
+      s.fillStyle = sky;
+      s.fillRect(0, 0, vw, vh);
+      for (let i = 0; i < 12; i++) {
+        const px = (i * 137.5) % vw;
+        const py = (i * 89.7) % vh;
+        const r = 60 + (i % 5) * 34;
+        const blob = s.createRadialGradient(px, py, 2, px, py, r);
+        const col = ['255,255,255', '255,214,190', '214,226,255'][i % 3];
+        blob.addColorStop(0, `rgba(${col},0.55)`);
+        blob.addColorStop(1, `rgba(${col},0)`);
+        s.fillStyle = blob;
+        s.beginPath();
+        s.arc(px, py, r, 0, Math.PI * 2);
+        s.fill();
+      }
+      x.drawImage(c, 0, 0, W, H);
+    });
+    // The pets, each as the studio saves it: a breed as hatched, with the player's own palette, marking, ears,
+    // tail, eyes and wings (what's left out stays the breed's own; the puppy keeps its patch). Only the first
+    // has wings.
+    const made = [
+      { breed: 'cubling', coat: 'milktea', look: { palette: 'ocean', ears: 'bunling', tail: 'drakling', wings: true, iris: 'violet' } },
+      { breed: 'kitling', coat: 'smoke', look: { palette: 'galaxy', ears: 'foxling', tail: 'foxling', mark: 'fox', iris: 'amber' } },
+      { breed: 'bunling', coat: 'lilac', look: { palette: 'bubblegum', ears: 'kitling', mark: 'socks', iris: 'berry' } },
+      { breed: 'puppling', coat: 'honey', look: { palette: 'lemon', tail: 'kitling', iris: 'cocoa' } },
+    ];
+    // The same moment of their wings' flap and tails' wag every time.
+    const at = (spec, face, cx, feet, s) => add(spec, cx, feet, s, face, { t: 0.5 });
+    if (!tall) {
+      // Mid-design: the winged pet centre stage, starry-eyed as when the Makeover opens, over the colour row.
+      const spec = made[0];
+      const feet = 570 * k;
+      at(spec, 'starry', W / 2, feet, (feet - 56 * k) / reachOf(spec).up);
+      // The studio's colour row (ui/studio.js render): the chosen palette and up to four either side of it, as far
+      // as the row goes, each swatch painted as studio.js swatch() paints it, in the game's own styles, scaled to
+      // the pet.
+      const pal = spec.look.palette;
+      const all = [...PALETTES, { rainbow: true }];
+      const i = all.findIndex((p) => p.id === pal);
+      const side = Math.min(i, all.length - 1 - i, 4);
+      const html = all.slice(i - side, i + side + 1).map((p) => {
+        if (p.rainbow) return '<button class="swatch rainbow" aria-label="Any colour"></button>';
+        const [deep, mid, light, lightest] = p.fur;
+        const fill = `radial-gradient(circle at 34% 30%, ${lightest} 0 12%, ${light} 34%, ${mid} 70%, ${deep})`;
+        return `<button class="swatch${p.id === pal ? ' on' : ''}" style="background:${fill}" aria-label="${p.name}"></button>`;
+      }).join('');
+      row = { html, top: feet + 36 * k, scale: 1.8 * k };
+    } else {
+      // A group: the winged one at the back, a friend either side, the puppy in front. Each: which pet, where its
+      // feet stand (across, down), its size and its face.
+      const group = [[0, 0.5, 0.35, 1.5, 'happy'], [1, 0.27, 0.475, 1.42, 'joy'], [2, 0.73, 0.475, 1.42, 'bliss'], [3, 0.5, 0.625, 1.6, 'happy']];
+      for (const [n, fx, fy, size, face] of group) at(made[n], face, W * fx, H * fy, size * k);
+    }
   } else if (mode === 'word') {
     canvas.style.display = 'none';
     document.documentElement.style.background = 'transparent';
@@ -271,6 +347,21 @@
     bg = null;
   }
 
+  // Studio buttons go over the picture, in the game's own stylesheet (which the other pictures don't load).
+  let styled = Promise.resolve();
+  if (row) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = '../web/style.css';
+    styled = new Promise((done) => { link.onload = done; });
+    document.head.append(link);
+    const wrap = document.createElement('div');
+    wrap.style.cssText = `position:fixed;left:0;right:0;top:${row.top}px;display:flex;justify-content:center`;
+    // Scaled, not zoomed: zoomed, Chrome draws a seam across the rainbow swatch's conic gradient.
+    wrap.innerHTML = `<div class="studio-scroll" style="transform:scale(${row.scale});transform-origin:50% 0;overflow:visible">${row.html}</div>`;
+    document.body.append(wrap);
+  }
+
   if (mode !== 'word') {
     const draw = () => {
       g.begin(1, 1, 1);
@@ -286,7 +377,7 @@
       draw();
       n += 1;
       if (n < 5) requestAnimationFrame(loop);
-      else window.__ready = true;
+      else styled.then(() => { window.__ready = true; });
     };
     loop();
   }

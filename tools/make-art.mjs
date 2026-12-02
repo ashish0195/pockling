@@ -47,6 +47,20 @@ if (process.argv[2] === 'event') {
   process.exit(0);
 }
 
+// The "Make Your Own Pet" in-app event's images (the studio, 1.4): card and details page, as JPEGs. Only the
+// JPEGs go to <out dir>; the screenshots stay in tools/.art.
+//   node tools/make-art.mjs makeover <out dir>
+if (process.argv[2] === 'makeover') {
+  const dest = process.argv[3];
+  for (const [name, mode, width, height] of [['make-your-own-pet-card-1920x1080', 'makeover-card', 1920, 1080], ['make-your-own-pet-details-1080x1920', 'makeover-details', 1080, 1920]]) {
+    const png = await snap(name, mode, width, height);
+    const flat = join(out, `${name}-rgb.png`);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-pix_fmt', 'rgb24', flat]);
+    execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '90', flat, '--out', join(dest, `${name}.jpg`)], { stdio: 'ignore' });
+  }
+  process.exit(0);
+}
+
 const icon = await snap('icon-1024', 'icon', 1024, 1024);
 const sips = (...args) => execFileSync('sips', args, { stdio: 'ignore' });
 const web = join(root, 'web');

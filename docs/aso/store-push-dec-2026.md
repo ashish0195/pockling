@@ -8,6 +8,31 @@ user decided "no ads for now" on 2 Dec, so the Search Ads plan first drafted her
 Nothing in this file was submitted to Apple. Promotional text needs no review and was applied; everything under
 "Drafts" waits for the orchestrator and the user.
 
+## Later on 2 Dec: decisions applied
+
+The orchestrator, as the user's delegate, decided on 2 Dec: no ads (the user's "no ads for now"; the plan stays only
+as reference in the notes folder), end Bitfold's icon test and set up its screenshot test, make the art and create the
+new events unsubmitted, leave the four nominations as drafts while it asks the user, and one checklist per app for the
+next builds (notes folder `next-builds-dec-2026.md`). Brand-search findings and remedies without ads are in the notes
+folder's `store-push-dec-2026.md`.
+
+- **Event "Make Your Own Pet" created, not submitted:** `6841965085`, DRAFT, Major Update, `pockling://pet`, publish and
+  start 5 Dec 2026, end 4 Jan 2027 (12:00 UTC), 175 countries, en-US/en-GB/es-MX/hi text as above, read back identical.
+- **Art, attached to all four languages (COMPLETE):** `docs/aso/store/events/make-your-own-pet-card-1920x1080.jpg`
+  (197,416 bytes, SHA-256 `610b28e3ccf3…`): the studio's own stage with a Cubling made over in Ocean, with bunny ears,
+  a dragon tail, little wings and star eyes, above the studio's colour row with Ocean chosen; and
+  `make-your-own-pet-details-1080x1920.jpg` (257,345 bytes, `b297cab67bb8…`): four studio-made pets (the winged
+  Cubling, a Galaxy cat with fox ears and tail, a Bubblegum bunny with cat ears and socks, a Lemon puppy with a curly
+  tail). No text. Made by the repo's renderer: `tools/serve.py`, then `node tools/make-art.mjs makeover
+  docs/aso/store/events` (new `makeover` mode in `tools/make-art.mjs` and scenes in `tools/art.html`; same bytes on a
+  re-run); notes in `docs/aso/store/events/README.md`.
+- **Deep link on the live build:** 1.5.1 (13), `083d048`, Release, on an iPhone 17 Pro simulator (iOS 27.2):
+  `pockling://pet` went to the pet's home every time (after a friend's visit, with the menu open, from inside the
+  Makeover, from the background, on a cold start), no crash; Makeover is in the home menu and opens the studio.
+- **Small bug seen:** on a first launch, the "Your first stamp" card stays on top after a visit link switches scenes
+  (its button still closes it). In the next-builds checklist.
+
+
 ## Baseline: 1 to 30 November 2026
 
 From App Store Connect › Analytics (the "last 30 days" view on 2 Dec 2026 ends on 30 Nov).
