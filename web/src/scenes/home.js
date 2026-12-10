@@ -99,6 +99,7 @@ export const home = {
     game.ui.refresh();
     if (!game.state.pet.asleep) audio.startMusic('day');
     else audio.startMusic('night');
+    game.ui.homeShown(true);
   },
 
   exit() {
@@ -106,6 +107,7 @@ export const home = {
     audio.purr(false);
     setKeepAwake(false);
     game.ui.hideSheet();
+    game.ui.homeShown(false);
     talkMode.stop();
   },
 

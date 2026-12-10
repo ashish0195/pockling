@@ -35,6 +35,10 @@ export const ui = {
   actions: {},
   /** The player's notification and usage-data choices, as the app last told us (app only). */
   choices: { reminders: false, news: false, analytics: true, allowed: false },
+  /** Whether home is the scene, and the day's stamp (a dailyVisit result) with its card while it's up (daily). */
+  atHome: false,
+  dailyVisit: null,
+  dailyCard: null,
 
   init(actions) {
     this.actions = actions;
@@ -167,6 +171,8 @@ export const ui = {
       wrap.remove();
       onClose?.(by);
     };
+    // Off the screen without closing it (onClose isn't called), for a card that comes back (daily).
+    close.setAside = () => wrap.remove();
     wrap.addEventListener('click', (e) => {
       const by = e.target.closest('[data-close]');
       if (e.target === wrap || by) close(by);
@@ -186,10 +192,41 @@ export const ui = {
     });
   },
 
+  /**
+   * The day's stamp card. It belongs to home, where the pet says hello: it shows there, waits for home if it
+   * comes while the game is elsewhere (the app back in front mid-bath, or at a friend's pet), and if a link
+   * takes the game away while it's up (a friend's visit link at launch), it goes with home and comes back with
+   * it (homeShown), rather than staying on top of the friend's pet.
+   */
   daily(visit) {
+    this.dailyCard?.setAside();
+    this.dailyCard = null;
+    this.dailyVisit = visit;
+    if (this.atHome) this.showDaily();
+  },
+
+  /** Home came on screen (true) or went (false): the day's stamp card comes and goes with it. */
+  homeShown(shown) {
+    this.atHome = shown;
+    if (shown) {
+      this.showDaily();
+    } else {
+      this.dailyCard?.setAside();
+      this.dailyCard = null;
+    }
+  },
+
+  showDaily() {
+    const visit = this.dailyVisit;
+    if (!visit || this.dailyCard) return;
     const p = game.state.pet;
     const line = visit.first ? `Come back every day to fill the stamp book.` : visit.streak > 1 ? `${visit.streak} days in a row. ${esc(p.name)} waited at the door.` : `${esc(p.name)} missed you!`;
-    this.banner(`<div class="big">${visit.sticker}</div><h2>${visit.first ? 'Your first stamp' : 'A new day!'}</h2><p>${line}<br>+${visit.berries} berries 🍓</p><button class="btn" data-close>Hello, ${esc(p.name)}!</button>`);
+    this.dailyCard = this.banner(`<div class="big">${visit.sticker}</div><h2>${visit.first ? 'Your first stamp' : 'A new day!'}</h2><p>${line}<br>+${visit.berries} berries 🍓</p><button class="btn" data-close>Hello, ${esc(p.name)}!</button>`, {
+      onClose: () => {
+        this.dailyCard = null;
+        this.dailyVisit = null;
+      },
+    });
   },
 
   // ── Sheets ──

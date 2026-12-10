@@ -802,6 +802,46 @@ const flows = {
     await d.sleep(600);
     assert(await d.js(`T.scene === __scenes.hatch`), 'mid-hatch, a visit link waits');
 
+    // The day's stamp card is home's: a visit link takes it along, and "Back to …" brings it back. One that comes
+    // while the game is at the friend's pet (the app back in front, or a launch's card 0.9 seconds in, after the visit
+    // link that opened the app) waits for home.
+    const card = `document.querySelector('#banners')?.innerText ?? ''`;
+    await d.js(`(async () => {
+      const { adopt, newGame } = await import('./src/state.js');
+      const s = newGame();
+      adopt(s, { breed: 'kitling', coat: 'peach', name: 'Pip', seed: 77 }, Date.now());
+      // Into the game's own state, which it saves as the page goes.
+      __game.state.pet = s.pet;
+    })()`);
+    await d.open('web/');
+    await d.waitFor(`/Your first stamp/.test(${card})`, 4000);
+    await d.js(`window.__pockling.emit('open', { to: 'visit', code: '${code}' })`);
+    await d.waitFor(`T.scene === __scenes.visit`, 4000);
+    await d.js(`T.ff(0.5)`);
+    assert(await d.js(`!document.querySelector('#banners .banner')`), 'the stamp card goes with home');
+    await d.shot('link-visit-card');
+    await d.js(`T.click('#visitHome')`);
+    await d.waitFor(`T.scene === __scenes.home`, 4000);
+    assert(await d.js(`/Your first stamp/.test(${card})`), 'and comes back with it');
+    await d.js(`T.click('#banners [data-close]')`);
+    await d.js(`window.__pockling.emit('open', { to: 'visit', code: '${code}' })`);
+    await d.waitFor(`T.scene === __scenes.visit`, 4000);
+    await d.js(`__game.fakeNow = Date.now() + 86400000; document.dispatchEvent(new Event('visibilitychange'))`);
+    await d.sleep(300);
+    assert(await d.js(`!document.querySelector('#banners .banner')`), 'the next day\'s card waits at the friend\'s pet');
+    await d.js(`T.click('#visitHome')`);
+    await d.waitFor(`/A new day/.test(${card})`, 4000);
+    await d.js(`T.click('#banners [data-close]')`);
+    await d.js(`__game.state.lastVisit -= 2; __game.fakeNow = null`);
+    await d.open('web/', 0);
+    await d.waitFor(`T.scene === __scenes.home`, 4000);
+    await d.js(`window.__pockling.emit('open', { to: 'visit', code: '${code}' })`);
+    await d.waitFor(`T.scene === __scenes.visit`, 4000);
+    await d.sleep(1500);
+    assert(await d.js(`!document.querySelector('#banners .banner')`), 'a launch\'s card waits for home');
+    await d.js(`T.click('#visitHome')`);
+    await d.waitFor(`/A new day/.test(${card})`, 4000);
+
     await d.open('web/?demo=home&breed=puppling&hour=18');
     await d.js(`T.click('[data-action="menu"]')`);
     await d.sleep(450);
