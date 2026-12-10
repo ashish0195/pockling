@@ -881,6 +881,47 @@ const flows = {
     await d.js(`T.click('#studioDone')`);
     await d.waitFor(`T.scene === __scenes.home`, 4000);
   },
+
+  // The website's App Store links (web/src/appstore.js): the Snow Festival's custom product page from 15 December to
+  // 14 January by the player's own calendar, the plain campaign link on other days, decided as a link is used: the
+  // menu's "Get the app", "Get Pockling for iPhone" at a friend's pet, and the guide's.
+  async storelinks(d) {
+    const { FESTIVAL_LINK, WEB_LINK, appStoreLink } = await import('../web/src/appstore.js');
+    const festival = new Date(2026, 11, 20, 12).getTime();
+    const november = new Date(2026, 10, 20, 12).getTime();
+    await d.open('web/?demo=home&breed=puppling&hour=12');
+    await d.js(`window.open = (url) => { window.__opened = url; }`);
+    const tap = (now, sel) => d.js(`(() => { __game.fakeNow = ${now}; window.__opened = null; T.click('${sel}'); return window.__opened; })()`);
+    await d.js(`T.click('[data-action="menu"]')`);
+    await d.sleep(450);
+    assert((await tap(november, '[data-action="getApp"]')) === WEB_LINK, 'the menu\'s Get the app on a November day');
+    assert((await tap(festival, '[data-action="getApp"]')) === FESTIVAL_LINK, 'and during the Snow Festival, in the same menu');
+    const code = await d.js(`(async () => {
+      const { adopt, newGame } = await import('./src/state.js');
+      const { visitCode } = await import('./src/visit.js');
+      const s = newGame();
+      adopt(s, { breed: 'foxling', coat: 'arctic', name: 'Biscuit', seed: 9 }, Date.now());
+      return visitCode(s.pet);
+    })()`);
+    await d.js(`__game.ui.hideSheet(); location.hash = '#visit=${code}'`);
+    await d.waitFor(`T.scene === __scenes.visit && document.getElementById('visitApp')`, 4000);
+    assert((await tap(festival, '#visitApp')) === FESTIVAL_LINK, 'Get Pockling for iPhone during the festival');
+    assert((await tap(november, '#visitApp')) === WEB_LINK, 'and on other days');
+    // The guide: the plain link as written, then set by the reader's date as the page loads and as a link is used.
+    await d.rawOpen('web/guide/');
+    const hrefs = `[...document.querySelectorAll('a[data-app-store]')].map((a) => a.href)`;
+    await d.waitFor(`document.readyState === 'complete' && ${hrefs}.length === 2`, 8000);
+    await d.sleep(300);
+    const today = appStoreLink(Date.now());
+    assert((await d.js(hrefs)).every((h) => h === today), `the guide's links for today: ${today}`);
+    const use = (now, type) => d.js(`(() => {
+      Date.now = () => ${now};
+      document.querySelector('a[data-app-store]').dispatchEvent(new Event('${type}', { bubbles: true }));
+      return ${hrefs};
+    })()`);
+    assert((await use(festival, 'pointerdown')).every((h) => h === FESTIVAL_LINK), 'a guide left open into the festival switches as a link is touched');
+    assert((await use(november, 'focusin')).every((h) => h === WEB_LINK), 'and back, as one is focused');
+  },
 };
 
 /**

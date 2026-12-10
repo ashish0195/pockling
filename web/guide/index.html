@@ -115,7 +115,7 @@
 
   <div class="card">
     <h2>What Pockling is</h2>
-    <p>Pockling is a cute virtual pet for iPhone and iPad, made by <a href="https://9io.ai/">9io</a>. You pick an egg, tap until it cracks, make the tiny creature inside your own and look after it on your device's real clock. Stroke it, feed it, bath it, walk it, play with it and tuck it into bed, and it grows from a baby to a kid to all grown up. It's free on the <a href="https://apps.apple.com/app/id6829163472">App Store</a>, with no ads, no in-app purchases and no accounts, and your Pockling can never die or run away. The same game plays free <a href="../">in your browser</a>.</p>
+    <p>Pockling is a cute virtual pet for iPhone and iPad, made by <a href="https://9io.ai/">9io</a>. You pick an egg, tap until it cracks, make the tiny creature inside your own and look after it on your device's real clock. Stroke it, feed it, bath it, walk it, play with it and tuck it into bed, and it grows from a baby to a kid to all grown up. It's free on the <a href="https://apps.apple.com/app/apple-store/id6829163472?pt=129699329&amp;ct=pockling_web&amp;mt=8" data-app-store>App Store</a>, with no ads, no in-app purchases and no accounts, and your Pockling can never die or run away. The same game plays free <a href="../">in your browser</a>.</p>
   </div>
 
   <div class="card">
@@ -256,7 +256,7 @@
   <div class="card">
     <h2>More about Pockling</h2>
     <ul>
-      <li><a href="https://apps.apple.com/app/id6829163472">Pockling on the App Store</a>, free for iPhone and iPad</li>
+      <li><a href="https://apps.apple.com/app/apple-store/id6829163472?pt=129699329&amp;ct=pockling_web&amp;mt=8" data-app-store>Pockling on the App Store</a>, free for iPhone and iPad</li>
       <li><a href="../">Play Pockling in your browser</a></li>
       <li><a href="https://9io.ai/blog/create-your-own-virtual-pet">Create your own virtual pet in Pockling: every colour, ear and tail</a></li>
       <li><a href="https://9io.ai/blog/virtual-pet-widget-iphone">Virtual pet widget for iPhone: Home Screen, Lock Screen and StandBy</a></li>
@@ -265,5 +265,13 @@
   </div>
   <footer>© 2026 9io · <a href="../">Play Pockling</a> · <a href="../support/">Support</a> · <a href="../privacy/">Privacy</a> · <a href="../press/">Press kit</a><br>More from 9io: <a href="https://bitfold.9io.ai/">Bitfold</a> · <a href="https://footballkicks.9io.ai/">Football Kick</a> · <a href="https://superover.9io.ai/">Super Over</a> · <a href="https://crownfold.9io.ai/play/">Crownfold</a> · <a href="https://evenfold.9io.ai/play/">Evenfold</a> · <a href="https://pathfold.9io.ai/play/">Pathfold</a> · <a href="https://9io.ai/games">All our games</a></footer>
 </main>
+<script type="module">
+  // The App Store links by the reader's own date (src/appstore.js): the Snow Festival's page from 15 December to
+  // 14 January, the plain link above on other days. Set now, and again as a link is used, for a page left open.
+  import { appStoreLink } from '../src/appstore.js';
+  const set = () => { for (const a of document.querySelectorAll('a[data-app-store]')) a.href = appStoreLink(); };
+  set();
+  for (const type of ['pointerdown', 'focusin', 'click']) document.addEventListener(type, set, true);
+</script>
 </body>
 </html>

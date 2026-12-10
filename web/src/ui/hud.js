@@ -1,5 +1,6 @@
 // Everything drawn in HTML over the stage: top bar, need rings, dock, food tray and menus. Scenes
 // switch modes with show(); menus are sheets that slide up. Buttons use data-action, handled in one place.
+import { APP_STORE, appStoreLink } from '../appstore.js';
 import { audio } from '../audio.js';
 import { BREEDS, FOODS, FOOD_IDS, OUTFITS, OUTFIT_IDS, ROOMS, ROOM_IDS, coatOf } from '../catalog.js';
 import { applySettings, askForRatingNicely, celebrate, defineRoomArt, game, grewUpAndCheered, save } from '../game.js';
@@ -28,7 +29,6 @@ function outfitThumb(id) {
 const dateText = (secs) => new Date(secs * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 
 export const SITE = 'https://bitfold.9io.ai/pockling/';
-export const APP_STORE = 'https://apps.apple.com/app/id6829163472';
 
 export const ui = {
   mode: 'none',
@@ -364,7 +364,7 @@ export const ui = {
       <button class="row" data-action="rooms"><span>🏠 Rooms<small>Paint the walls</small></span><span>›</span></button>
       <button class="row" data-action="card"><span>🪪 ${esc(s.pet.name)}'s card<small>Share your pet</small></span><span>›</span></button>
       <button class="row" data-action="settings"><span>⚙️ Settings</span><span>›</span></button>
-      ${isNative ? '' : `<button class="row" data-action="link" data-url="${APP_STORE}"><span>📱 Get the app<small>Free on the App Store for iPhone and iPad</small></span><span>›</span></button>`}`);
+      ${isNative ? '' : '<button class="row" data-action="getApp"><span>📱 Get the app<small>Free on the App Store for iPhone and iPad</small></span><span>›</span></button>'}`);
   },
 
   on_settings() {
@@ -518,6 +518,11 @@ export const ui = {
 
   on_link(el) {
     openLink(el.dataset.url);
+  },
+
+  /** The website's "Get the app" row: the App Store link for the day it's tapped (appstore.js). */
+  on_getApp() {
+    openLink(appStoreLink(game.now()));
   },
 
   /** Settings' Rate row (the app only): the App Store's write-a-review page, counted as rate_tap. */

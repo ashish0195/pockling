@@ -1,13 +1,13 @@
 // A visit (visit.js): a friend's pet, from a link, waving on the soft stage the eggs hatch on. Whoever opened the link
 // can hatch their own (no pet yet) or go back to theirs, and on the web get the app, or open the visit in it.
 import { Actor } from '../actor.js';
+import { appStoreLink } from '../appstore.js';
 import { audio } from '../audio.js';
 import { BREEDS, coatOf } from '../catalog.js';
 import { reachOf } from '../fold.js';
 import { bakeScale, fadeTo, game } from '../game.js';
 import { Pet } from '../pet.js';
 import { haptic, isNative, openLink, track } from '../platform.js';
-import { APP_STORE } from '../ui/hud.js';
 import { readVisit } from '../visit.js';
 import { bakeBackground, hatch } from './hatch.js';
 import { home } from './home.js';
@@ -96,7 +96,7 @@ export const visit = {
     });
     $('visitApp')?.addEventListener('click', () => {
       track('visit_app');
-      openLink(APP_STORE);
+      openLink(appStoreLink(game.now()));
     });
   },
 
