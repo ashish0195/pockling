@@ -92,6 +92,7 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
         static let reminders = "9io.reminders", news = "9io.news", token = "9io.token"
         static let offered = "9io.offeredAt", offers = "9io.offers", synced = "9io.synced"
         static let days = "9io.days", day = "9io.day", reviewed = "9io.reviewedVersion"
+        static let sessions = "9io.sessions", firstSession = "9io.firstSessionAt"
     }
 
     // MARK: - Starting
@@ -210,6 +211,7 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
         offeredCardThisSession = false
         askedForReviewThisSession = false
         countDayOfUse()
+        countSession()
         track("open")
         refreshRegistration()
         flush()
@@ -425,11 +427,29 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
     /// brought it, so a player who had an earlier one starts again at their first day on this.
     var daysOfUse: Int { defaults.integer(forKey: Key.days) }
 
-    /// Whether `askForReview(at:)` would ask now: from the second day of use (so never in the first
-    /// session), once per app version, and not in a session that showed the notification card.
+    /// Sessions (foreground to background) that count toward the rating prompt: the first one this
+    /// version saw (for a new player, the install session), then each one that begins 30 minutes or
+    /// more after the first began. A quick trip to Settings to allow notifications and back isn't a
+    /// second session. Counting began with the version that brought it, as for `daysOfUse`.
+    var sessionsOfUse: Int { defaults.integer(forKey: Key.sessions) }
+
+    /// How long after the first session began a later one must start to count toward the rating.
+    nonisolated static let sessionGap: TimeInterval = 30 * 60
+
+    /// Whether `askForReview(at:)` would ask now: from the second day of use or the second session
+    /// (so never in the install session itself), once per app version, and not in a session that
+    /// showed the notification card.
     var reviewIsDue: Bool {
-        guard !app.isEmpty, daysOfUse >= 2, !offeredCardThisSession else { return false }
-        return defaults.string(forKey: Key.reviewed) != Self.version
+        guard !app.isEmpty else { return false }
+        return Self.ratingDue(days: daysOfUse, sessions: sessionsOfUse, cardThisSession: offeredCardThisSession,
+                              reviewedVersion: defaults.string(forKey: Key.reviewed), version: Self.version)
+    }
+
+    /// The rating rule on its own, for `reviewIsDue` and the checks (tests/RatingCheck.swift).
+    nonisolated static func ratingDue(days: Int, sessions: Int, cardThisSession: Bool, reviewedVersion: String?,
+                                      version: String) -> Bool {
+        guard days >= 2 || sessions >= 2, !cardThisSession else { return false }
+        return reviewedVersion != version
     }
 
     /// At a happy moment, once play has stopped (a won match, three stars, a solved puzzle, a pet that
@@ -444,7 +464,7 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
                 .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene else { return false }
         defaults.set(Self.version, forKey: Key.reviewed)
         askedForReviewThisSession = true
-        track("review_ask", ["at": moment, "days": String(daysOfUse)])
+        track("review_ask", ["at": moment, "days": String(daysOfUse), "sessions": String(sessionsOfUse)])
         AppStore.requestReview(in: scene)
         return true
     }
@@ -456,6 +476,22 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
         guard defaults.string(forKey: Key.day) != key else { return }
         defaults.set(key, forKey: Key.day)
         defaults.set(daysOfUse + 1, forKey: Key.days)
+    }
+
+    /// Counts this session toward `sessionsOfUse` (see there). Internal for the checks.
+    func countSession(now: Date = Date()) {
+        let (sessions, first) = Self.countedSessions(sessionsOfUse, firstAt: defaults.object(forKey: Key.firstSession) as? Date,
+                                                     now: now)
+        defaults.set(first, forKey: Key.firstSession)
+        defaults.set(sessions, forKey: Key.sessions)
+    }
+
+    /// The session count after a session that begins at `now`: the first one starts the count at 1, and a
+    /// later one adds 1 only if it begins `sessionGap` or more after the first began.
+    nonisolated static func countedSessions(_ sessions: Int, firstAt: Date?, now: Date) -> (sessions: Int, firstAt: Date) {
+        guard let first = firstAt else { return (1, now) }
+        guard now.timeIntervalSince(first) >= sessionGap else { return (max(sessions, 1), first) }
+        return (max(sessions, 1) + 1, first)
     }
 
     private static var version: String {

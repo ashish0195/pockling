@@ -19,6 +19,9 @@ struct PetLinkTests {
         #expect(key("POCKLING://Pet") == "pet")
         #expect(key("pockling:pet") == "pet")
         #expect(key("pockling://firstsnow?from=event") == "firstsnow")
+        // The "Make Your Own Pet" event's link (1.5.2): the studio.
+        #expect(key("pockling://makeover") == "makeover")
+        #expect(key("pockling://Makeover/") == "makeover")
         // Every reminder opens the pet the same way.
         #expect(PetLinks.keys.contains(ReminderPlan.open))
     }
