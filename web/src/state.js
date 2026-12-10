@@ -144,6 +144,14 @@ export function ageDays(p, now) {
   return Math.max(0, dayNumber(now) - dayNumber(p.born));
 }
 
+/**
+ * The pet hatched on an earlier day than `now`'s, by the local calendar: so from the first midnight after
+ * hatching, even in an app that has been open all along (game.js holds the rating prompt back until then).
+ */
+export function bornBeforeToday(p, now) {
+  return dayNumber(p.born) < dayNumber(now);
+}
+
 export function happiness(p) {
   return (p.tummy + p.clean + p.energy + p.fun + p.love) / 5;
 }

@@ -14,7 +14,7 @@ import { Pet } from './pet.js';
 import { festivalNow } from './festival.js';
 import { paintPetArt, paintStickers, stickerKey } from './petArt.js';
 import { askForReview, haptic, isNative, loadSave, sendPetArt, sendStickers, setHaptics, setNap, setPetName, track, writeSave } from './platform.js';
-import { adopt, dailyVisit, migrate, stageOf, tick } from './state.js';
+import { adopt, bornBeforeToday, dailyVisit, migrate, stageOf, tick } from './state.js';
 import { clamp, dayNumber, hourOf, lerp, mixRgb, seeded } from './util.js';
 import { artKey, saveGame, widgetSnapshot } from './widget.js';
 
@@ -291,6 +291,12 @@ export function goTo(scene, data) {
   }
   game.scene = scene;
   scene.enter?.(data);
+  // A growth that came about somewhere else (the bath, a game played again) shows here: home's.
+  if (grewMeanwhile && scene.grew) {
+    const stage = grewMeanwhile;
+    grewMeanwhile = null;
+    scene.grew(stage);
+  }
   if (scene.offersNotifications && happyRound) {
     happyRound = false;
     afterHappyRound();
@@ -303,8 +309,11 @@ export function goTo(scene, data) {
 let round = null;
 let happyRound = false;
 let offered = false;
-let rated = false;
-const launchedAt = Date.now();
+/** The day (dayNumber) a rating ask for growing up or a streak last reached the app, and whether one is on its way. */
+let askedOn = null;
+let asking = false;
+/** A stage the pet grew into in a scene that can't show it, waiting for home (celebrate). */
+let grewMeanwhile = null;
 
 function beginRound(scene) {
   if (!scene.mode) return;
@@ -339,19 +348,18 @@ function endRound() {
  * very first one, the launch the pet hatched in included (most players who hatch a pet finish a game
  * with it that first time, and only a third come back the next day, so waiting for a second day of care
  * reached almost nobody); or else, on a day whose stamp kept a streak going, for the app's rating prompt,
- * never in the launch the pet hatched in. The app adds its own limits: the card only before iOS has
- * asked (or while reminders arrive quietly), at most three times, days apart; the rating from the second
- * day of use, once per version, never in a launch that showed the card.
+ * never on the day the pet hatched (by the calendar, so an app left open overnight asks the next day). The
+ * app adds its own limits: the card only before iOS has asked (or while reminders arrive quietly), at most
+ * three times, days apart; the rating from the second day of use, once per version, never in a launch that
+ * showed the card.
  */
 function afterHappyRound() {
   const p = game.state.pet;
   if (!isNative || game.demo || !p) return;
-  const hatchedNow = p.born >= launchedAt;
   const offer = !offered;
-  const rate = !rated && !hatchedNow && keptStreakToday();
+  const rate = !askedToday() && bornBeforeToday(p, game.now()) && keptStreakToday();
   if (!offer && !rate) return;
   offered ||= offer;
-  rated ||= rate;
   game.ui?.afterHappyRound?.({ offer, rate, at: p.careDays >= 2 ? 'happy_round' : 'first_day' });
 }
 
@@ -361,36 +369,47 @@ function keptStreakToday() {
   return s.streak >= 2 && s.lastVisit === dayNumber(game.now());
 }
 
+/** A rating ask for growing up or a streak has reached the app today. */
+const askedToday = () => askedOn === dayNumber(game.now());
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /** The pet grew up and the banner saying so was closed: the app may ask for a rating. */
-export function grewUpAndCheered() {
-  if (!isNative || game.demo || rated) return;
-  rated = true;
-  setTimeout(() => {
-    if (game.ui?.quiet?.()) askForRatingNicely('grew');
-  }, 700);
+export async function grewUpAndCheered() {
+  if (!isNative || game.demo || askedToday()) return;
+  await sleep(700);
+  askForRatingNicely('grew', { once: true });
 }
 
 /**
- * Apple's rating prompt, at a happy moment, gently: the pet glows with hearts first, and the prompt comes a
- * moment later, when nothing else is on screen. Nothing of ours asks anything or gates it (Guideline 5.6.1):
- * the app decides whether it's due (NineIO.swift: from the second day, once a version) and iOS whether it
- * shows. Never mid-game, at launch or from a button.
+ * Apple's rating prompt, at a happy moment, gently: once nothing else is on screen (a love level card can
+ * come with growing up, the day's stamp at midnight), the pet glows with hearts, and the prompt comes a
+ * moment later. Nothing of ours asks anything or gates it (Guideline 5.6.1): the app decides whether it's
+ * due (NineIO.swift: from the second day, once a version) and iOS whether it shows. Never mid-game, at
+ * launch or from a button. Resolves true once the ask has gone to the app; false if the screen didn't clear
+ * (ui.untilQuiet gives it about 14 seconds) or another ask got there first, so nothing counts as asked that
+ * wasn't. `once`: growing up and a kept streak share one ask a day.
  */
-export function askForRatingNicely(moment) {
-  if (!isNative || game.demo) return;
-  const c = game.pet?.anchors?.center;
-  if (c && game.scene === homeScene()) {
-    game.fx.heartBurst(c[0], c[1] - 30, 10);
-    audio.coo();
-    haptic('light');
+export async function askForRatingNicely(moment, { once = false } = {}) {
+  if (!isNative || game.demo || asking) return false;
+  asking = true;
+  try {
+    if (!await game.ui?.untilQuiet?.() || (once && askedToday())) return false;
+    const c = game.pet?.anchors?.center;
+    if (c) {
+      game.fx.heartBurst(c[0], c[1] - 30, 10);
+      audio.coo();
+      haptic('light');
+    }
+    await sleep(1100);
+    if (!await game.ui.untilQuiet() || (once && askedToday())) return false;
+    if (once) askedOn = dayNumber(game.now());
+    askForReview(moment);
+    return true;
+  } finally {
+    asking = false;
   }
-  setTimeout(() => {
-    if (game.ui?.quiet?.()) askForReview(moment);
-  }, 1100);
 }
-
-/** The home scene, without importing it here (it imports this module). */
-const homeScene = () => window.__scenes?.home;
 
 /** A soft fade to a new scene, covering any baking it needs to do. */
 export async function fadeTo(scene, data) {
@@ -420,7 +439,9 @@ export function celebrate(result) {
   }
   if (result.grew) {
     track('grow', { stage: result.grew });
-    game.scene?.grew?.(result.grew);
+    // Home shows it; the bath and a game played again pass it on, for when the pet is home (goTo).
+    if (game.scene?.grew) game.scene.grew(result.grew);
+    else grewMeanwhile = result.grew;
   }
   game.ui?.refresh();
   save();

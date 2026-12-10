@@ -341,7 +341,7 @@ export const ui = {
       <h3>About</h3>
       <button class="row" data-action="link" data-url="${SITE}privacy/"><span>🔒 Privacy<small>${isNative ? 'What the app sends, and what it never does' : 'Nothing leaves your device'}</small></span><span>›</span></button>
       <button class="row" data-action="link" data-url="${SITE}support/"><span>💬 Help and support</span><span>›</span></button>
-      ${isNative ? `<button class="row" data-action="link" data-url="${APP_STORE}?action=write-review"><span>⭐ Rate Pockling<small>A kind word helps others find it</small></span><span>›</span></button>` : ''}
+      ${isNative ? `<button class="row" data-action="rate" data-url="${APP_STORE}?action=write-review"><span>⭐ Rate Pockling<small>A kind word helps others find it</small></span><span>›</span></button>` : ''}
       <p class="muted center" style="font-size:13px;margin-top:14px">Pockling, a Bitfold Original from 9io.<br>No ads. No accounts. No tracking.</p>
       <button class="row" data-action="restart" style="margin-top:10px"><span style="color:#c2355f">Start over with a new egg</span></button>`);
   },
@@ -434,12 +434,11 @@ export const ui = {
    * decides whether it's due). The card's answer goes to the app, which asks iOS unless it was Not now.
    */
   async afterHappyRound({ offer, rate, at }) {
-    for (let i = 0; i < 20 && !this.quiet(); i++) await new Promise((r) => setTimeout(r, 700));
-    if (!this.quiet()) return;
+    if (!await this.untilQuiet()) return;
     const answer = offer ? await canOfferNotifications(at) : null;
     if (!this.quiet()) return;
     if (!answer?.offer) {
-      if (rate) askForRatingNicely('streak');
+      if (rate) askForRatingNicely('streak', { once: true });
       return;
     }
     const name = esc(game.state.pet.name);
@@ -474,7 +473,19 @@ export const ui = {
       && !this.sheetOpen && !$('#tray') && !$('#banners').children.length);
   },
 
+  /** Waits for quiet(), looking every 0.7 seconds for up to 14: true once it is, false if it never was. */
+  async untilQuiet() {
+    for (let i = 0; i < 20 && !this.quiet(); i++) await new Promise((r) => setTimeout(r, 700));
+    return this.quiet();
+  },
+
   on_link(el) {
+    openLink(el.dataset.url);
+  },
+
+  /** Settings' Rate row (the app only): the App Store's write-a-review page, counted as rate_tap. */
+  on_rate(el) {
+    track('rate_tap');
     openLink(el.dataset.url);
   },
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  adopt, ageDays, buyOutfit, buyRoom, cleanName, cuddle, dailyVisit, feed, finishBath, FLOOR, goToSleep, happiness, levelOf, levelProgress, migrate, mood, NEEDS, newGame, played, RATES, stageOf, tasteOf, tick, trait, useRoom, walked, wakeUp, wear, xpForLevel,
+  adopt, ageDays, bornBeforeToday, buyOutfit, buyRoom, cleanName, cuddle, dailyVisit, feed, finishBath, FLOOR, goToSleep, happiness, levelOf, levelProgress, migrate, mood, NEEDS, newGame, played, RATES, stageOf, tasteOf, tick, trait, useRoom, walked, wakeUp, wear, xpForLevel,
 } from '../web/src/state.js';
 import { BREED_IDS, BREEDS, FOOD_IDS, FOODS, OUTFIT_IDS, OUTFITS, ROOM_IDS, ROOMS, STAGES, STICKERS, TASTES } from '../web/src/catalog.js';
 
@@ -336,6 +336,34 @@ test('age counts calendar days from hatching', () => {
   const s = game(new Date(2026, 9, 31, 23, 50).getTime());
   assert.equal(ageDays(s.pet, new Date(2026, 9, 31, 23, 59).getTime()), 0);
   assert.equal(ageDays(s.pet, new Date(2026, 10, 1, 0, 1).getTime()), 1);
+});
+
+test('born before today goes by the calendar, not by when the app started', () => {
+  // Hatched first thing in the morning: not before today all that day, however long ago that was.
+  const early = game(new Date(2026, 9, 31, 0, 5).getTime());
+  assert.equal(bornBeforeToday(early.pet, new Date(2026, 9, 31, 0, 6).getTime()), false);
+  assert.equal(bornBeforeToday(early.pet, new Date(2026, 9, 31, 23, 59).getTime()), false);
+  // Hatched late at night, in an app that's still open the next morning: the next day is a later day.
+  const late = game(new Date(2026, 9, 31, 23, 58).getTime());
+  assert.equal(bornBeforeToday(late.pet, new Date(2026, 10, 1, 0, 0).getTime()), true, 'from midnight');
+  assert.equal(bornBeforeToday(late.pet, new Date(2026, 10, 1, 9, 30).getTime()), true);
+  assert.equal(bornBeforeToday(late.pet, new Date(2026, 10, 8, 9, 30).getTime()), true, 'and any day after');
+  // A clock moved back to before it hatched.
+  assert.equal(bornBeforeToday(late.pet, new Date(2026, 9, 30, 12, 0).getTime()), false);
+});
+
+test('born before today crosses a daylight-saving change as one day', () => {
+  // US clocks go back on 1 November 2026: that local day is 25 hours long.
+  const tz = process.env.TZ;
+  try {
+    process.env.TZ = 'America/New_York';
+    const s = game(new Date(2026, 10, 1, 0, 30).getTime());
+    assert.equal(bornBeforeToday(s.pet, new Date(2026, 10, 1, 23, 59).getTime()), false, '24.5 hours later, the same day');
+    assert.equal(bornBeforeToday(s.pet, new Date(2026, 10, 2, 0, 1).getTime()), true);
+  } finally {
+    if (tz === undefined) delete process.env.TZ;
+    else process.env.TZ = tz;
+  }
 });
 
 test('a personality emerges from what you do most', () => {

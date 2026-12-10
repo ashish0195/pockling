@@ -37,6 +37,21 @@ const REMINDERS_BRIDGE = `
   } } } };
 `;
 
+/**
+ * The app's bridge for the rating prompt: it keeps each rating ask's moment, each event's name and each link the game
+ * opens, and answers the reminders card's question as the app does once the card has been offered (no card now), so
+ * happy moments go to the rating.
+ */
+const RATING_BRIDGE = `
+  window.__sent = [];
+  window.webkit = { messageHandlers: { pockling: { postMessage(m) {
+    window.__sent.push({ cmd: m.cmd, moment: m.cmd === 'review' ? m.at : undefined, name: m.name, url: m.url, t: Date.now() });
+    const reply = (value) => setTimeout(() => window.__pockling.emit('answer', { id: m.id, value: { allowed: true, quiet: false, reminders: true, news: false, analytics: true, ...value } }), 20);
+    if (m.cmd === 'notifyOffer') reply({ offer: false });
+    else if (m.cmd === 'notifySettings') reply({});
+  } } } };
+`;
+
 const flows = {
   async hatch(d) {
     await d.open('web/');
@@ -642,6 +657,118 @@ const flows = {
     await d.shot('reminders-quiet', { draw: false });
   },
 
+  // The app's rating prompt (game.js): a pet that grows up in the bath comes home a Kid with its banner, and the ask
+  // waits until every card is closed (a love level card came too), goes once, and the day's later happy moments
+  // don't ask again. Settings' Rate row is counted (rate_tap) and opens the write-a-review page.
+  async rating(d) {
+    await d.open('web/');
+    // A Foxling hatched four days ago, a Baby on its last day as one (today's first care makes it a Kid), 3 xp short
+    // of love level 2 (a bath gives 6), whose last stamp was yesterday's: today's keeps a streak going.
+    await d.js(`(async () => {
+      const { adopt, newGame, xpForLevel } = await import('./src/state.js');
+      const { dayNumber } = await import('./src/util.js');
+      const day = 86400000;
+      const s = newGame();
+      adopt(s, { breed: 'foxling', coat: 'arctic', name: 'Biscuit', seed: 9 }, Date.now() - 4 * day);
+      Object.assign(s.pet, { careDays: 1, lastCareDay: dayNumber(Date.now() - day), xp: xpForLevel(2) - 3, lastTick: Date.now() });
+      // Into the game's own state, which it saves as the page goes.
+      Object.assign(__game.state, { pet: s.pet, lastVisit: dayNumber(Date.now() - day), streak: 1, stamps: [{ day: dayNumber(Date.now() - day), sticker: '🌟' }] });
+    })()`);
+    await d.open('web/');
+    assert(await d.js(`T.scene === __scenes.home && __game.pet.stage.id === 'baby'`), 'the Baby is home');
+    await d.waitFor(`/A new day/.test(document.querySelector('#banners')?.innerText)`, 5000);
+    await d.js(`T.click('#banners [data-close]')`);
+    // The bath, to the end: finishBath, then home.
+    await d.js(`__goTo(__scenes.bath); T.ff(0.5); T.scene.finish(); T.ff(5)`);
+    await d.waitFor(`T.scene === __scenes.home`, 4000);
+    await d.js(`T.ff(2)`);
+    await d.waitFor(`/grew!/.test(document.querySelector('#banners')?.innerText)`, 4000);
+    assert(await d.js(`__game.pet.stage.id === 'kid'`), 'it came home a Kid');
+    assert((await d.js(`__sent.filter((m) => m.cmd === 'track' && m.name === 'grow').length`)) === 1, 'the growth is counted once');
+    const cards = await d.js(`[...document.querySelectorAll('#banners h2')].map((h) => h.textContent)`);
+    assert(cards.length === 2 && /Love level 2/.test(cards[0]) && /Biscuit grew!/.test(cards[1]), `the love level card and the growth's: ${JSON.stringify(cards)}`);
+    await d.shot('rating-grew', { draw: false });
+    const asks = `__sent.filter((m) => m.cmd === 'review')`;
+    await d.js(`[...document.querySelectorAll('#banners .banner-wrap')].find((w) => /grew!/.test(w.innerText)).querySelector('[data-close]').click()`);
+    await d.sleep(2500);
+    assert((await d.js(`${asks}.length`)) === 0, 'no ask while the love level card is up');
+    await d.js(`T.click('#banners [data-close]')`);
+    await d.waitFor(`${asks}.length`, 5000);
+    assert((await d.js(`${asks}[0].moment`)) === 'grew', 'then the ask, for growing up');
+    // Another game that ends well today: the day's ask has gone.
+    await d.js(`(async () => {
+      const { goTo, roundDone } = await import('./src/game.js');
+      goTo(__scenes.snackGame);
+      T.ff(0.5);
+      roundDone();
+      goTo(__scenes.home);
+      T.ff(0.5);
+    })()`);
+    await d.sleep(3500);
+    assert((await d.js(`${asks}.length`)) === 1, 'one ask a day');
+    // Settings' Rate row.
+    await d.js(`T.click('[data-action="menu"]')`);
+    await d.sleep(300);
+    await d.js(`T.click('[data-action="settings"]')`);
+    await d.sleep(300);
+    await d.js(`T.click('[data-action="rate"]')`);
+    assert(await d.js(`__sent.some((m) => m.cmd === 'track' && m.name === 'rate_tap')`), 'the Rate row is counted');
+    assert((await d.js(`__sent.find((m) => m.cmd === 'open')?.url`)) === 'https://apps.apple.com/app/id6829163472?action=write-review', 'and opens the write-a-review page');
+  },
+
+  // The rating prompt in an app left open overnight: never on the day the pet hatched, but the next day's kept streak
+  // asks, though the launch is the one it hatched in (game.js goes by the calendar). An ask that couldn't go (the menu
+  // stayed open) doesn't count as asked.
+  async overnight(d) {
+    await d.open('web/');
+    assert(await d.js(`T.scene === __scenes.hatch`), 'a new game starts with an egg');
+    const egg = await d.js(`(() => { const e = T.scene.eggs[0]; return [e.x, e.y]; })()`);
+    await d.js(`T.tap(${egg[0]}, ${egg[1]}); T.click('#hatchBtn'); T.ff(2)`);
+    const w = await d.js(`[__game.view.w / 2, __game.view.h * 0.46]`);
+    for (let i = 0; i < 6; i++) await d.js(`T.tap(${w[0]}, ${w[1]}); T.ff(0.3)`);
+    await d.js(`T.ff(5)`);
+    await d.waitFor(`document.getElementById('studioDone')`);
+    await d.js(`T.click('#studioDone')`);
+    await d.waitFor(`document.getElementById('petName')`);
+    await d.js(`document.getElementById('petName').value = 'Biscuit'; T.click('#nameBtn')`);
+    await d.waitFor(`T.scene === __scenes.home`);
+    await d.js(`T.ff(2)`);
+    const wake = `document.dispatchEvent(new Event('visibilitychange'))`;
+    const happyRound = `(async () => {
+      const { goTo, roundDone } = await import('./src/game.js');
+      goTo(__scenes.snackGame);
+      T.ff(0.5);
+      roundDone();
+      goTo(__scenes.home);
+      T.ff(0.5);
+    })()`;
+    const asks = `__sent.filter((m) => m.cmd === 'review')`;
+    // The first stamp, as the app coming back to the front gives it, then a game that ends well: no ask today.
+    await d.js(wake);
+    await d.waitFor(`/Your first stamp/.test(document.querySelector('#banners')?.innerText)`, 4000);
+    await d.js(`T.click('#banners [data-close]')`);
+    await d.js(happyRound);
+    await d.waitFor(`__sent.some((m) => m.cmd === 'notifyOffer')`, 5000);
+    await d.sleep(3000);
+    assert((await d.js(`${asks}.length`)) === 0, 'no ask on the day it hatched');
+    // The next morning, in the same launch: the second stamp in a row.
+    await d.js(`__game.fakeNow = Date.now() + 86400000; ${wake}`);
+    await d.waitFor(`/A new day/.test(document.querySelector('#banners')?.innerText)`, 4000);
+    await d.js(`T.click('#banners [data-close]')`);
+    // A game that ends well, and the menu opened at once and left open: the ask gives up after its 14 seconds.
+    await d.js(happyRound);
+    await d.js(`T.click('[data-action="menu"]')`);
+    await d.sleep(17000);
+    assert((await d.js(`${asks}.length`)) === 0, 'no ask over the menu');
+    await d.js(`__game.ui.hideSheet()`);
+    await d.sleep(1500);
+    assert((await d.js(`${asks}.length`)) === 0, 'the ask that gave up stays given up');
+    // The next game that ends well asks.
+    await d.js(happyRound);
+    await d.waitFor(`${asks}.length`, 6000);
+    assert((await d.js(`${asks}[0].moment`)) === 'streak', 'the next day\'s kept streak asks');
+  },
+
   // A tapped reminder or a pockling:// link (ios/Pockling/PetLinks.swift) tells the game to show the pet.
   async links(d) {
     await d.open('web/');
@@ -803,6 +930,8 @@ async function duoMoments(d, tag, fold) {
 }
 flows.app.init = APP_BRIDGE;
 flows.reminders.init = REMINDERS_BRIDGE;
+flows.rating.init = RATING_BRIDGE;
+flows.overnight.init = RATING_BRIDGE;
 for (const tag of ['duo-book', 'duo-laptop']) {
   const [width, height, fold] = DUO[tag];
   flows[`moments-${tag}`] = (d) => duoMoments(d, tag, fold);
