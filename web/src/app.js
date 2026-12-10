@@ -113,10 +113,19 @@ function boot() {
       return;
     }
     if (!scene || !game.state.pet || scene === hatch) return;
+    // In the studio already, a Makeover link leaves it as it is, look and all.
+    if (to === 'makeover' && scene === makeover) return;
     ui.hideSheet();
     if (scene !== home) fadeTo(home, { greet: true });
     // The Snow Festival's App Store event (pockling://snowfestival, and 1.3.2's pockling://firstsnow): its card.
     if (to === 'snowfestival' || to === 'firstsnow') setTimeout(() => ui.on_festival(null, 'link'), scene !== home ? 800 : 150);
+    // The "Make Your Own Pet" event (pockling://makeover): the studio, once home, as the menu's Makeover opens it
+    // (an asleep pet stays in bed, with a word saying so).
+    if (to === 'makeover') {
+      setTimeout(() => {
+        if (game.scene === home) actions.makeover();
+      }, scene !== home ? 800 : 150);
+    }
   });
   // A visit link opened in a tab where the game is already running only changes the # (visit.js).
   window.addEventListener('hashchange', () => {

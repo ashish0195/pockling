@@ -773,9 +773,9 @@ const flows = {
   async links(d) {
     await d.open('web/');
     assert(await d.js(`T.scene === __scenes.hatch`), 'no pet yet: the eggs');
-    await d.js(`window.__pockling.emit('open', { to: 'pet' })`);
-    await d.sleep(400);
-    assert(await d.js(`T.scene === __scenes.hatch`), 'before hatching, a link leaves the eggs where they are');
+    await d.js(`window.__pockling.emit('open', { to: 'pet' }); window.__pockling.emit('open', { to: 'makeover' })`);
+    await d.sleep(1000);
+    assert(await d.js(`T.scene === __scenes.hatch && T.scene.phase === 'pick'`), 'before hatching, a link leaves the eggs where they are');
 
     // A friend's visit link while choosing an egg (pockling://visit, or a new # in a running tab): the friend's pet,
     // and "Hatch your own" brings the eggs back. Mid-hatch, a visit waits.
@@ -801,6 +801,9 @@ const flows = {
     await d.js(`window.__pockling.emit('open', { to: 'visit', code: '${code}' })`);
     await d.sleep(600);
     assert(await d.js(`T.scene === __scenes.hatch`), 'mid-hatch, a visit link waits');
+    await d.js(`window.__pockling.emit('open', { to: 'makeover' })`);
+    await d.sleep(1000);
+    assert(await d.js(`T.scene === __scenes.hatch && T.scene.phase === 'crack'`), 'and so does a Makeover link');
 
     // The day's stamp card is home's: a visit link takes it along, and "Back to …" brings it back. One that comes
     // while the game is at the friend's pet (the app back in front, or a launch's card 0.9 seconds in, after the visit
@@ -856,6 +859,27 @@ const flows = {
     await d.waitFor(`T.scene === __scenes.home`, 4000);
     await d.js(`T.ff(0.8)`);
     await d.shot('link-home');
+
+    // The "Make Your Own Pet" event's link (pockling://makeover): the studio, as the menu's Makeover opens it, from
+    // home (a menu closes) or by way of home from anywhere else. In the studio already, it stays as it is.
+    await d.js(`__game.ui.hideSheet(); T.click('[data-action="menu"]')`);
+    await d.sleep(450);
+    await d.js(`window.__pockling.emit('open', { to: 'makeover' })`);
+    await d.waitFor(`T.scene === __scenes.makeover && document.getElementById('studioDone')`, 4000);
+    assert(await d.js(`!document.getElementById('sheet-wrap')`), 'a Makeover link closes the menu and opens the studio');
+    await d.js(`T.ff(1)`);
+    await d.shot('link-makeover');
+    await d.js(`window.__pockling.emit('open', { to: 'makeover' })`);
+    await d.sleep(1200);
+    assert(await d.js(`T.scene === __scenes.makeover && Boolean(document.getElementById('studioDone'))`), 'in the studio, another leaves it be');
+    await d.js(`T.click('#studioDone')`);
+    await d.waitFor(`T.scene === __scenes.home`, 4000);
+    await d.js(`__goTo(__scenes.walk); T.ff(0.5)`);
+    await d.js(`window.__pockling.emit('open', { to: 'makeover' })`);
+    await d.waitFor(`T.scene === __scenes.home`, 4000);
+    await d.waitFor(`T.scene === __scenes.makeover && document.getElementById('studioDone')`, 4000);
+    await d.js(`T.click('#studioDone')`);
+    await d.waitFor(`T.scene === __scenes.home`, 4000);
   },
 };
 
