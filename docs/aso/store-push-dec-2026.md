@@ -8,6 +8,25 @@ user decided "no ads for now" on 2 Dec, so the Search Ads plan first drafted her
 Nothing in this file was submitted to Apple. Promotional text needs no review and was applied; everything under
 "Drafts" waits for the orchestrator and the user.
 
+## 9 to 11 Dec: the overnight organic push
+
+The user asked for an overnight organic push on every app ("make the fixes for the app on the ASO part, on the search
+part, on whatever, and fix it for all the apps", relayed by the orchestrator, 9 Dec). Everything from 2 Dec had been
+approved by then: the three events (published), all four custom pages, Bitfold's screenshot test (running since 2 Dec)
+and Football Kick's Winter Shootout (publishes 11 Dec). The shared read of 24 Nov to 7 Dec is in the notes folder's
+`store-push-dec-2026.md` ("9 Dec read"). Age ratings: the two new questions (shared location, dating) are No for every
+app; the permission check refused entering them on a relayed approval, so the orchestrator put the list to the user
+(due 15 Jan). A usage limit stopped this session from 9 to 11 Dec.
+
+- **Festival page link handed over, 9 Dec:** to the session that owns the web game's App Store link ("Reminders that
+  reach players"), for 15 Dec to 14 Jan:
+  `https://apps.apple.com/app/apple-store/id6829163472?pt=129699329&ct=pockling_web_festival&mt=8&ppid=fff4bb9f-ddfa-4c04-9a67-0536cf27b591`.
+- **14 days to 7 Dec:** 48 first-time downloads (49 before), so still flat; ChatGPT sent 5.
+- **January event, drafted (art in progress, not yet in App Store Connect):** "Send Your Pet Visiting", Major Update,
+  5 Jan to 4 Feb 2027, `pockling://pet`. "One link, and your pet pops over to a friend"; "Send your pet to visit a friend
+  with one link. It shows up in their Pockling app, or in a browser if they don't have it." Art: the web renderer's
+  visit scene (new `make-art.mjs visits` mode).
+
 ## Later on 2 Dec: decisions applied
 
 The orchestrator, as the user's delegate, decided on 2 Dec: no ads (the user's "no ads for now"; the plan stays only
