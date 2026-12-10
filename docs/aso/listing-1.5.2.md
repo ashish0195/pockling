@@ -77,8 +77,8 @@ usage limit stopped the work on 9 Dec; it went on on 11 Dec.
 
 ## Listing text for 1.5.2
 
-The keywords on the 1.5.2 version page come from the store push's record (`store-push-dec-2026.md`). Still to enter:
-What's New, the review notes and the build.
+The keywords on the 1.5.2 version page come from the store push's record (`store-push-dec-2026.md`). What's New,
+the review notes and the build were entered on 11 Dec (see Status).
 
 What's New (no emoji, which App Store Connect refuses there; no price words):
 
@@ -93,12 +93,35 @@ What's New (no emoji, which App Store Connect refuses there; no price words):
 
 A native speaker should still read the Spanish and Hindi.
 
-Review notes: a first paragraph for 1.5.2, with the rest as in 1.5.1:
+Review notes, as entered on 11 Dec (3,988 of App Store Connect's 4,000 characters, as 1.5.1's were). To fit the
+1.5.2 paragraph in place of 1.5.1's line: note 1 lost its sentence about the Simulator's test voice (it explained
+the screen recording, which hasn't been attached since 1.0); the widget paragraph lost "from a snapshot" and the
+1.2 sentence (note 4 "is updated for 1.2" instead of "(updated for 1.2)" in its heading); the card paragraph lost
+"and iOS asks whether to keep them"; and 1.5 "added" rather than "adds". Eleven paragraphs, one per block:
 
-> Pockling 1.5.2 adds a pockling://makeover link that opens the Makeover studio, for our in-app events. It also
-> fixes two small things: a pet that grew up in the bath now gets its celebration back home, and the day's stamp
-> card no longer covers a friend's pet after a visit link. To try the link, hatch a pet, then open
-> pockling://makeover in Safari.
+```
+Pockling 1.5.2 adds a pockling://makeover link that opens the Makeover studio, for our in-app events (to try it, hatch a pet, then open the link in Safari). It also fixes two small things: growing up in the bath, or mid-game, now gets its celebration once the pet is home, and the day's stamp card no longer covers a friend's pet after a visit link.
+
+1.5 added visits, Messages stickers and naps. A pet's card shares a visit link that opens the web game; the pet travels in the link's # part, so nothing about it reaches a server. A Messages extension offers stickers of the player's own pet, painted on the device (open the app once first). Tucking the pet in from its bed starts a Live Activity counting down to when it wakes. No new permission, purchase or data collection.
+
+1.3 added a Home Screen, Lock Screen and StandBy widget (long-press the Home Screen, tap +, search Pockling), drawn on the device with no network requests. The 1.0 notes below still apply; note 4 is updated for 1.2.
+
+Notification card: after a game or activity that ends well (Fetch, Snack Drop, Hide and Seek, a walk or a bath), back home, the app may show its own card, from the launch the pet hatched in, at most three times, three days apart. It shows the next reminder's exact text and offers "Reminders and news" (its line says it also brings news about new games and events from 9io: the explicit opt-in for promotional pushes, guideline 4.5.4), "Just reminders" (a 6 pm note on days without a visit, for up to a week, scheduled on the device) and "Not now". The first two show iOS's prompt; "Not now" requests provisional authorization, so reminders go quietly to Notification Center. News never comes that way.
+
+Settings (menu, top right) has switches for Reminders, News and new games, and anonymous usage data, with Privacy and support links. Turning on a notification switch asks iOS if it hasn't asked yet; if notifications are off in iOS Settings, the app offers to open them. While reminders arrive quietly, a row offers banners (iOS's prompt).
+
+1. The app has no accounts, no user-generated content and no paid content, so those flows do not exist. Berries are earned in the game and cannot be bought.
+
+2. Purpose and audience: Pockling is a virtual pet for people of all ages. It gives them a small, calm creature to look after each day, with no ads, purchases, accounts or nagging timers. The pet cannot die or run away.
+
+3. Setup: none, and no login. Pick an egg and tap Hatch this egg, tap the egg six times, choose a name, then tap Welcome home. Stroke the pet with a finger, drag food up from the Feed tray, and try Wash, Play, Walk and Sleep along the bottom. The microphone is used only for talk-back, the microphone button on the right of the home screen. Sound is held in memory just long enough to play back at a higher pitch, and is never stored or transmitted. The rest of the app works if permission is refused.
+
+4. Data and external services: data goes only to our own server, https://9io.ai/games-api/: a random install ID made on the device; usage events (opening the app and time in it, games and activities with their scores, care such as feeding, bedtime, talk-back and photos, hatching and growing up, the card's answer and notifications opened); app and iOS versions, device model, language and time zone; and, once notifications are allowed, the push token and notification choices. No names (the pet's name stays on the device), accounts, advertising identifier, contacts, location or recordings; the server keeps no IP addresses; nothing is linked to the player or used for tracking; no third-party SDKs. Usage data can be turned off in Settings. The only other service is Apple's push service.
+
+5. Regional differences: none. The app is the same in every region, in English. Its sky follows the device's own clock.
+
+6. Regulated or third-party material: not applicable. All art and sound is made by the app's own code, apart from standard system emoji in some buttons.
+```
 
 ## The build
 
@@ -129,13 +152,17 @@ The IPA:
     `no-cache`.
 - 11 Dec 2026, 01:45:40 IST: **build 14 uploaded** (`xcodebuild -exportArchive`, destination upload, Xcode's
   account). Apple's analysis took 11 minutes.
-- **Still to do in App Store Connect,** whose web session was signed out (401) that night. These steps wait for the
-  user's sign-in and the orchestrator:
-  1. Create version 1.5.2.
-  2. What's New as above in en-US, en-GB, es-MX and hi.
-  3. Keywords from `store-push-dec-2026.md` ("Draft: keywords for the next version"). Read each custom page's keywords
-     first, so none is dropped.
-  4. The review notes with the 1.5.2 paragraph at the top, under 4,000 characters.
-  5. Attach build 14 once it's VALID.
-  6. A draft submission, handed to the orchestrator unsubmitted.
+- 11 Dec 2026, after the user signed App Store Connect back in (9io Chrome profile, through iris, every field read
+  back): **1.5.2's page is ready and a draft submission is waiting for the orchestrator.**
+  - Version 1.5.2 `d06bb0f2-b2aa-46f6-88bc-c3312ed4fcd6` already existed (created 8 Dec, as Bitfold's 1.3.5 was),
+    with the new promotional text and the keywords from the store push's draft (en-US 94 characters, en-GB 99).
+    Every word the four custom pages (Kitten, Bunny, Dragon, Snow Festival) search on is in their locale's field.
+  - What's New in en-US, en-GB, es-MX and hi, from above (SHA-256 of each matches). No price word in any field.
+  - The review notes above (`appStoreReviewDetails` `32927b31`).
+  - Build 14 (`a32dc118`, VALID, encryption answered "no") attached.
+  - **Draft review submission `fa09db46-98d7-42c1-9425-97670386d001`**: READY_FOR_REVIEW with the version as its
+    only item, **not submitted**. Releases automatically after approval, as before. The orchestrator submits.
+  - Events, for the orchestrator: Snow Festival 2026 (`pockling://snowfestival`, from 15 Dec) and Make Your Own Pet
+    (`pockling://pet`) are published; Send Your Pet Visiting (5 Jan, `pockling://pet`) is a draft. None is in the
+    submission.
 - Once 1.5.2 is live: the "Make Your Own Pet" event's deep link goes from `pockling://pet` to `pockling://makeover`.
