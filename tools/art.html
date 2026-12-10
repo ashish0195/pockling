@@ -48,6 +48,32 @@
     }
   };
 
+  // The soft stage the eggs hatch on, and the studio and visits stand on, as scenes/hatch.js bakeBackground paints
+  // it for a screen of vw x vh (a phone standing up, or one on its side), stretched to fill as the game draws it.
+  const stage = (vw, vh) => backdrop((x) => {
+    const [c, s] = makeCanvas(vw, vh);
+    const sky = s.createLinearGradient(0, 0, 0, vh);
+    sky.addColorStop(0, '#fff0dd');
+    sky.addColorStop(0.55, '#ffe0e4');
+    sky.addColorStop(1, '#e2dcff');
+    s.fillStyle = sky;
+    s.fillRect(0, 0, vw, vh);
+    for (let i = 0; i < 12; i++) {
+      const px = (i * 137.5) % vw;
+      const py = (i * 89.7) % vh;
+      const r = 60 + (i % 5) * 34;
+      const blob = s.createRadialGradient(px, py, 2, px, py, r);
+      const col = ['255,255,255', '255,214,190', '214,226,255'][i % 3];
+      blob.addColorStop(0, `rgba(${col},0.55)`);
+      blob.addColorStop(1, `rgba(${col},0)`);
+      s.fillStyle = blob;
+      s.beginPath();
+      s.arc(px, py, r, 0, Math.PI * 2);
+      s.fill();
+    }
+    x.drawImage(c, 0, 0, W, H);
+  });
+
   const pets = [];
   const add = (spec, x, y, s, face, opts = {}) => {
     const pet = new Pet(assets, { seed: 11, stage: 'grown', outfit: {}, ...spec }, { prefix: `p${pets.length}`, bakeScale: 4 });
@@ -261,32 +287,7 @@
     // that corner.
     const tall = mode === 'makeover-details';
     const k = Math.min(W, H) / 1080;
-    // The stage as scenes/hatch.js bakeBackground paints it, for a screen of this shape (a phone standing up,
-    // or one on its side), stretched to fill as the game draws it.
-    const [vw, vh] = tall ? [440, 782] : [960, 540];
-    bg = backdrop((x) => {
-      const [c, s] = makeCanvas(vw, vh);
-      const sky = s.createLinearGradient(0, 0, 0, vh);
-      sky.addColorStop(0, '#fff0dd');
-      sky.addColorStop(0.55, '#ffe0e4');
-      sky.addColorStop(1, '#e2dcff');
-      s.fillStyle = sky;
-      s.fillRect(0, 0, vw, vh);
-      for (let i = 0; i < 12; i++) {
-        const px = (i * 137.5) % vw;
-        const py = (i * 89.7) % vh;
-        const r = 60 + (i % 5) * 34;
-        const blob = s.createRadialGradient(px, py, 2, px, py, r);
-        const col = ['255,255,255', '255,214,190', '214,226,255'][i % 3];
-        blob.addColorStop(0, `rgba(${col},0.55)`);
-        blob.addColorStop(1, `rgba(${col},0)`);
-        s.fillStyle = blob;
-        s.beginPath();
-        s.arc(px, py, r, 0, Math.PI * 2);
-        s.fill();
-      }
-      x.drawImage(c, 0, 0, W, H);
-    });
+    bg = tall ? stage(440, 782) : stage(960, 540);
     // The pets, each as the studio saves it: a breed as hatched, with the player's own palette, marking, ears,
     // tail, eyes and wings (what's left out stays the breed's own; the puppy keeps its patch). Only the first
     // has wings.
@@ -323,6 +324,26 @@
       const group = [[0, 0.5, 0.35, 1.5, 'happy'], [1, 0.27, 0.475, 1.42, 'joy'], [2, 0.73, 0.475, 1.42, 'bliss'], [3, 0.5, 0.625, 1.6, 'happy']];
       for (const [n, fx, fy, size, face] of group) at(made[n], face, W * fx, H * fy, size * k);
     }
+  } else if (mode === 'visits-card' || mode === 'visits-details') {
+    // "Send Your Pet Visiting", the App Store in-app event for visits by link (1.5: visit.js, scenes/visit.js): the
+    // card (1920 x 1080) and the details page (1080 x 1920). A friend's pet has just arrived on the visit's own
+    // stage, waving hello as every visit opens (scenes/visit.js hello, actor.js wave). A visit shows that one pet.
+    // No words, prices or logos: the App Store sets the badge, name and description over the card's lower third
+    // and the details page's lower 40% (and the app's icon in the card's top right corner), so the pet stays above
+    // those, clear of that corner and below the details page's top edge.
+    const tall = mode === 'visits-details';
+    const k = Math.min(W, H) / 1080;
+    bg = tall ? stage(440, 782) : stage(960, 540);
+    // Pip, a Foxling in its tangerine coat, on both.
+    const spec = { breed: 'foxling', coat: 'tangerine' };
+    // Where he stands and how high his ears reach. On the tall page he's bigger, and a step left of centre, so his
+    // tail, out to the right, leaves as much room to the edge as his other side.
+    const [cx, feet, ears] = tall ? [W / 2 - 90 * k, 1000 * k, 268 * k] : [W / 2, 640 * k, 80 * k];
+    // The happy face it arrives with (scenes/visit.js), its paw up and leaning into the wave (actor.js wave).
+    const pet = add(spec, cx, feet, (feet - ears) / reachOf(spec).up, 'happy', { t: 0.5 });
+    pet.paws(0, 0, 18, -38);
+    pet.r.lean.target = -0.03;
+    pet.settle();
   } else if (mode === 'word') {
     canvas.style.display = 'none';
     document.documentElement.style.background = 'transparent';

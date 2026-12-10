@@ -151,6 +151,11 @@ const pressGlass = (pet) => async (d) => {
   })()`);
 };
 
+// A stand-in for the app's bridge (ios/Pockling/GameHost.swift; tools/smoke.mjs has a fuller one), so a moment can show
+// the app's own screen: web/src/platform.js sees it, and the game takes what it sends for the app. A moment that
+// needs it says so in its `init`.
+const APP = 'window.webkit = { messageHandlers: { pockling: { postMessage() {} } } };';
+
 /** The Snow Festival at home (1.4.1, festival.js): snow past the window and today's snowflake waiting there. */
 const snowHome = (pet, hour = 10) => async (d) => {
   await open(d, `demo=home&${pet}&hour=${hour}&days=12&tummy=85&love=90&fun=80&energy=90&clean=95&festival=on`);
@@ -409,6 +414,28 @@ const MOMENTS = {
     await d.sleep(500);
   },
 
+  /**
+   * A visit by link (1.5, scenes/visit.js), as the friend sees it in the app: their own Mochi is home when Pip's link
+   * opens (GameHost.swift showVisit), and Pip has just arrived, waving hello. The app's bridge stands in, so it's
+   * the app's own screen: "Back to Mochi", and no "Get Pockling" button.
+   */
+  visit: Object.assign(async (d) => {
+    await open(d, 'demo=home&breed=bunling&coat=lilac&hour=16&days=12');
+    const code = await d.js(`(async () => {
+      const { adopt, newGame } = await import('./src/state.js');
+      const { visitCode } = await import('./src/visit.js');
+      const s = newGame();
+      adopt(s, { breed: 'foxling', coat: 'tangerine', name: 'Pip', seed: 11 }, Date.now());
+      s.pet.careDays = 8;
+      return visitCode(s.pet);
+    })()`);
+    await d.js(`window.__pockling.emit('open', { to: 'visit', code: '${code}' })`);
+    await d.waitFor(`T.scene === __scenes.visit && !document.getElementById('veil').classList.contains('on')`, 8000);
+    await d.sleep(500);
+    // Mid-wave, its paw up beside its face.
+    await d.js(`__run(1)`);
+  }, { init: APP }),
+
   /** Make it yours (1.4): the studio just after hatching, a pet like no other on the stage. */
   async make(d) {
     await d.open('web/', 2500);
@@ -443,7 +470,7 @@ const dpr = Number(dprArg ?? device.dpr);
 // On the simulator, every moment but the kinds, which are the phone's.
 const all = Object.keys(MOMENTS).filter((m) => !device.sim || m !== 'kinds');
 if (device.sim && !process.env.DUO) throw new Error('DUO=<simulator udid> says which iPhone Duo simulator to use');
-const run = device.sim ? (fn) => simDrive({ udid: process.env.DUO, display: device.display, outDir: out }, fn) : (fn) => drive({ ...device, dpr, outDir: out, quiet: true }, fn);
+const run = device.sim ? (fn) => simDrive({ udid: process.env.DUO, display: device.display, outDir: out }, fn) : (fn, init) => drive({ ...device, dpr, outDir: out, quiet: true, init }, fn);
 for (const name of names.length ? names : all) {
   const t0 = Date.now();
   let saved;
@@ -451,6 +478,6 @@ for (const name of names.length ? names : all) {
     // A moment that saves its own pictures says which.
     saved = await MOMENTS[name](d);
     if (!saved) await d.shot(process.env.SHOT_AS ?? name);
-  });
+  }, MOMENTS[name].init);
   console.log(`${name}: ${((Date.now() - t0) / 1000).toFixed(0)}s -> ${(saved ?? [name]).map((f) => join(out, f + '.png')).join(', ')}`);
 }

@@ -61,6 +61,20 @@ if (process.argv[2] === 'makeover') {
   process.exit(0);
 }
 
+// The "Send Your Pet Visiting" in-app event's images (visits by link, 1.5): card and details page, as JPEGs. Only
+// the JPEGs go to <out dir>; the screenshots stay in tools/.art.
+//   node tools/make-art.mjs visits <out dir>
+if (process.argv[2] === 'visits') {
+  const dest = process.argv[3];
+  for (const [name, mode, width, height] of [['pet-visits-card-1920x1080', 'visits-card', 1920, 1080], ['pet-visits-details-1080x1920', 'visits-details', 1080, 1920]]) {
+    const png = await snap(name, mode, width, height);
+    const flat = join(out, `${name}-rgb.png`);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-pix_fmt', 'rgb24', flat]);
+    execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '90', flat, '--out', join(dest, `${name}.jpg`)], { stdio: 'ignore' });
+  }
+  process.exit(0);
+}
+
 // The Snow Festival custom product page's iPhone screenshots: the game itself, full screen, from
 // tools/store-shots.mjs's snow-page moments on a 402 x 874 phone at 3x (1206 x 2622, the live 6.3" set's size),
 // as JPEGs. Only the JPEGs go to <out dir>; the screenshots stay in tools/.art/phone-6.3.
