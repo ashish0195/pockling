@@ -22,8 +22,8 @@ app; the permission check refused entering them on a relayed approval, so the or
   reach players"), for 15 Dec to 14 Jan:
   `https://apps.apple.com/app/apple-store/id6829163472?pt=129699329&ct=pockling_web_festival&mt=8&ppid=fff4bb9f-ddfa-4c04-9a67-0536cf27b591`.
 - **14 days to 7 Dec:** 48 first-time downloads (49 before), so still flat; ChatGPT sent 5.
-- **January event, created unsubmitted 11 Dec as 6845712604** with its card and details page in all four languages
-  (read back): "Send Your Pet Visiting", Major Update, 5 Jan to 4 Feb 2027, `pockling://pet`. "One link, and your pet pops over to a friend"; "Send your pet to visit a friend
+- **January event 6845712604, submitted by the orchestrator 11 Dec 02:53 IST as 7ddba8f7 (Waiting for Review)**
+  (created 11 Dec with its card and details page in all four languages, read back): "Send Your Pet Visiting", Major Update, 5 Jan to 4 Feb 2027, `pockling://pet`. "One link, and your pet pops over to a friend"; "Send your pet to visit a friend
   with one link. It shows up in their Pockling app, or in a browser if they don't have it." Art: stage-only renders of
   Pip, a tangerine Foxling, waving on the visit's own stage (`make-art.mjs visits`, files
   `docs/aso/store/events/pet-visits-*.jpg`); the app's visit screen was tried for the details page and dropped (English
