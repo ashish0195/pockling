@@ -8,7 +8,7 @@ user decided "no ads for now" on 2 Dec, so the Search Ads plan first drafted her
 Nothing in this file was submitted to Apple. Promotional text needs no review and was applied; everything under
 "Drafts" waits for the orchestrator and the user.
 
-## 9 to 11 Dec: the overnight organic push
+## 9 to 11 Dec: the overnight organic push (events created 11 Dec)
 
 The user asked for an overnight organic push on every app ("make the fixes for the app on the ASO part, on the search
 part, on whatever, and fix it for all the apps", relayed by the orchestrator, 9 Dec). Everything from 2 Dec had been
@@ -22,10 +22,14 @@ app; the permission check refused entering them on a relayed approval, so the or
   reach players"), for 15 Dec to 14 Jan:
   `https://apps.apple.com/app/apple-store/id6829163472?pt=129699329&ct=pockling_web_festival&mt=8&ppid=fff4bb9f-ddfa-4c04-9a67-0536cf27b591`.
 - **14 days to 7 Dec:** 48 first-time downloads (49 before), so still flat; ChatGPT sent 5.
-- **January event, drafted (art in progress, not yet in App Store Connect):** "Send Your Pet Visiting", Major Update,
-  5 Jan to 4 Feb 2027, `pockling://pet`. "One link, and your pet pops over to a friend"; "Send your pet to visit a friend
-  with one link. It shows up in their Pockling app, or in a browser if they don't have it." Art: the web renderer's
-  visit scene (new `make-art.mjs visits` mode).
+- **January event, created unsubmitted 11 Dec as 6845712604** with its card and details page in all four languages
+  (read back): "Send Your Pet Visiting", Major Update, 5 Jan to 4 Feb 2027, `pockling://pet`. "One link, and your pet pops over to a friend"; "Send your pet to visit a friend
+  with one link. It shows up in their Pockling app, or in a browser if they don't have it." Art: stage-only renders of
+  Pip, a tangerine Foxling, waving on the visit's own stage (`make-art.mjs visits`, files
+  `docs/aso/store/events/pet-visits-*.jpg`); the app's visit screen was tried for the details page and dropped (English
+  UI text, and its button sat under Apple's text).
+- **Week of 3 to 9 Dec:** 28 first-time downloads against 24, but impressions fell 45% (505 against 914) while
+  conversion doubled (5.5%): reach is still the problem. "pockling" alone still finds pickle apps in the US and UK.
 
 ## Later on 2 Dec: decisions applied
 
