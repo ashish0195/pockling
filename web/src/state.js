@@ -1,7 +1,8 @@
 // The rules of raising a Pockling, with no drawing in them: needs that move with real time, growth,
 // love, berries and daily stamps. The state is a plain object that saves as JSON. A Pockling never dies
 // and never leaves: at worst it's a little sad and very pleased to see you.
-import { BREEDS, FOODS, OUTFITS, ROOMS, STAGES, STICKERS, TASTES, cleanLook } from './catalog.js';
+import { BREEDS, FOODS, NATURES, OUTFITS, ROOMS, STAGES, STICKERS, TASTES, cleanLook } from './catalog.js';
+import { cleanStory, fallAsleep } from './story.js';
 import { clamp, dayNumber, seeded } from './util.js';
 
 export const SAVE_VERSION = 1;
@@ -23,6 +24,8 @@ export function newGame() {
   return {
     v: SAVE_VERSION,
     pet: null,
+    // A pet that's out of its egg but has no name yet (scenes/hatch.js), so closing the app can't lose it.
+    hatching: null,
     berries: 30,
     owned: { outfits: [], rooms: ['peach'] },
     // Up to 1.1 this also held the reminder switch. The app has kept it since 1.2: see Reminders.swift.
@@ -34,6 +37,13 @@ export function newGame() {
     best: {},
     foodsTried: [],
     tutorial: {},
+    // Wishes, dreams and the memory book (story.js). memories is null until a pet has a book.
+    wishes: null,
+    wishesBefore: null,
+    today: null,
+    dream: null,
+    dreams: {},
+    memories: null,
   };
 }
 
@@ -48,6 +58,10 @@ export function migrate(saved) {
   s.tutorial = { ...base.tutorial, ...saved.tutorial };
   s.best = { ...base.best, ...saved.best };
   s.v = SAVE_VERSION;
+  cleanStory(s);
+  if (!Array.isArray(s.later)) delete s.later;
+  if (s.pet || !BREEDS[s.hatching?.breed]) s.hatching = null;
+  else if (s.hatching.look) s.hatching.look = cleanLook(s.hatching.look);
   if (s.pet) {
     for (const need of NEEDS) s.pet[need] = clamp(Number(s.pet[need]) || 0, 0, 100);
     if (!BREEDS[s.pet.breed]) s.pet = null;
@@ -57,15 +71,27 @@ export function migrate(saved) {
     const look = cleanLook(s.pet.look);
     if (look) s.pet.look = look;
     else delete s.pet.look;
+    if (!NATURES[s.pet.nature]) delete s.pet.nature;
+    // Growing up that's still to be shown (game.js celebrate).
+    if (s.grew !== stageOf(s.pet).id) s.grew = null;
   }
   return s;
 }
 
-export function adopt(s, { breed, coat, name, seed = 1, look = null }, now) {
+export function adopt(s, { breed, coat, name, seed = 1, look = null, nature = null }, now) {
+  s.hatching = null;
+  s.grew = null;
+  s.wishes = null;
+  s.wishesBefore = null;
+  s.today = null;
+  s.dream = null;
+  s.dreams = {};
+  s.memories = {};
   s.pet = {
     breed,
     coat,
     ...(cleanLook(look) ? { look: cleanLook(look) } : {}),
+    ...(NATURES[nature] ? { nature } : {}),
     name: cleanName(name) || BREEDS[breed].name,
     seed,
     born: now,
@@ -215,7 +241,8 @@ export function trait(s) {
       best = name;
     }
   }
-  return top < 3 ? 'Curious' : best;
+  // Before you've done much together, it's as its egg made it.
+  return top < 3 ? NATURES[s.pet?.nature]?.name ?? 'Curious' : best;
 }
 
 // ── Care ─────────────────────────────────────────────────────────────────────────────────────────
@@ -242,6 +269,9 @@ function credit(s, xp, now) {
   const gift = after > before ? 15 + after * 5 : 0;
   s.berries += gift;
   const stage = stageOf(p).id;
+  // Home shows it as soon as the pet is up and about there (home.js settleDown), however long that takes: in the
+  // save, so growing up on a walk, or as it's tucked in for the night, is never missed.
+  if (stage !== stageBefore) s.grew = stage;
   return {
     levelUp: after > before ? after : null,
     gift,
@@ -312,6 +342,7 @@ export function goToSleep(s, now) {
   const p = s.pet;
   if (p.energy >= 97) return { ok: false, reason: 'awake' };
   p.asleep = true;
+  fallAsleep(s, now);
   s.totals.slept += 1;
   return { ok: true, ...credit(s, 3, now) };
 }
@@ -397,6 +428,13 @@ export function useRoom(s, id) {
 
 // ── Daily visit ──────────────────────────────────────────────────────────────────────────────────
 
+/** How many days in a row the stamps end with. */
+function streakTo(stamps) {
+  let n = stamps.length ? 1 : 0;
+  for (let i = stamps.length - 1; i > 0 && stamps[i - 1].day === stamps[i].day - 1; i--) n++;
+  return n;
+}
+
 /**
  * The first visit of a calendar day: a stamp for the book, and a gift that grows with the streak.
  * Returns null if today is already stamped.
@@ -404,9 +442,31 @@ export function useRoom(s, id) {
 export function dailyVisit(s, now) {
   const today = dayNumber(now);
   if (s.lastVisit === today) return null;
+  if (s.later) {
+    // Stamps put aside below, on days that have come by now. If the date was behind and has caught up with them, they
+    // go back where they were, and the streak with them; it was ahead if they come round one day after another.
+    const come = s.later.filter((st) => st.day <= today);
+    if (come.length && today - s.lastVisit > 1) {
+      s.stamps = [...new Map([...come, ...s.stamps].map((st) => [st.day, st])).values()].sort((a, b) => a.day - b.day).slice(-400);
+      s.lastVisit = s.stamps.at(-1).day;
+      s.streak = streakTo(s.stamps);
+    }
+    s.later = s.later.filter((st) => st.day > today);
+    if (!s.later.length) delete s.later;
+    if (s.lastVisit === today) return null;
+  }
   if (s.lastVisit !== null && today < s.lastVisit) {
-    // The clock went backwards. Don't hand out anything, just wait for it to catch up.
-    return null;
+    // The clock went backwards. A day behind is a flight west: don't hand out anything, just wait for it to
+    // catch up.
+    if (s.lastVisit - today <= 1) return null;
+    // More than that, and the phone's date was wrong before and has been put right. Up to 1.5.2 the stamps then
+    // stopped until that date came round. Put aside the stamps from days that haven't come, and carry on. Only put
+    // aside: it may be today's date that's wrong, and those days as real as can be.
+    s.later = [...(s.later ?? []), ...s.stamps.filter((st) => st.day > today)];
+    s.stamps = s.stamps.filter((st) => st.day <= today);
+    s.lastVisit = s.stamps.at(-1)?.day ?? null;
+    s.streak = streakTo(s.stamps);
+    if (s.lastVisit === today) return null;
   }
   s.streak = s.lastVisit === today - 1 ? s.streak + 1 : 1;
   s.lastVisit = today;

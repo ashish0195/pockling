@@ -43,6 +43,8 @@ export const snackGame = {
   },
 
   exit() {
+    // Leaving mid-game: its timers leave the pet's face alone.
+    this.over = true;
     game.actor.scale = 1;
     game.pet.mouthExtra = 0;
   },

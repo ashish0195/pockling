@@ -14,6 +14,7 @@ import { Pet } from './pet.js';
 import { festivalNow } from './festival.js';
 import { paintPetArt, paintStickers, stickerKey } from './petArt.js';
 import { askForReview, haptic, isNative, loadSave, sendPetArt, sendStickers, setHaptics, setNap, setPetName, track, writeSave } from './platform.js';
+import { note, writeMemories } from './story.js';
 import { adopt, bornBeforeToday, dailyVisit, migrate, stageOf, tick } from './state.js';
 import { clamp, dayNumber, hourOf, lerp, mixRgb, seeded } from './util.js';
 import { artKey, saveGame, widgetSnapshot } from './widget.js';
@@ -69,12 +70,32 @@ export function bakeScale() {
 }
 
 /**
+ * The size of the picture: the canvas's, which fills the page. Not the window's: iOS ends the window where the keyboard
+ * begins, so while its name was being typed the pet was drawn for that, and shown stretched.
+ */
+export function screenSize() {
+  const { clientWidth, clientHeight } = document.getElementById('stage');
+  return [clientWidth || window.innerWidth, clientHeight || window.innerHeight];
+}
+
+/**
+ * Where a part of the HUD is on the picture, in the picture's pixels. On an iPad the HUD is enlarged (--ui, style.css),
+ * and what the system says of its parts only counts that in since iOS 26.4. Measured against the HUD itself, which
+ * covers the picture, it comes out the same on every version.
+ */
+export function boxOf(el) {
+  const hud = document.getElementById('ui').getBoundingClientRect();
+  const box = el.getBoundingClientRect();
+  const k = hud.width ? screenSize()[0] / hud.width : 1;
+  return { top: (box.top - hud.top) * k, bottom: (box.bottom - hud.top) * k, width: box.width * k, height: box.height * k };
+}
+
+/**
  * Works out where everything goes for this screen. On an open iPhone Duo that keeps the pet off the crease
  * (web/src/fold.js): view.crease is the band, and view.stage the part of the screen the pet has to itself.
  */
 export function measure() {
-  const w = window.innerWidth;
-  const h = window.innerHeight;
+  const [w, h] = screenSize();
   const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
   const probe = document.getElementById('safe-probe');
   const css = probe ? getComputedStyle(probe) : null;
@@ -128,10 +149,17 @@ export function petLight(amb) {
 
 // ── Pet ──────────────────────────────────────────────────────────────────────────────────────────
 
+/** The stage the pet is drawn at: the one before, while its growing up is still to be shown (celebrate). */
+function shownStage() {
+  const id = stageOf(game.state.pet).id;
+  const i = STAGES.findIndex((s) => s.id === id);
+  return game.state.grew === id && i > 0 ? STAGES[i - 1].id : id;
+}
+
 export function makePet() {
   const p = game.state.pet;
   if (!p) return null;
-  game.pet = new Pet(game.assets, { breed: p.breed, coat: p.coat, seed: p.seed, stage: stageOf(p).id, outfit: p.outfit, look: p.look }, { bakeScale: bakeScale() });
+  game.pet = new Pet(game.assets, { breed: p.breed, coat: p.coat, seed: p.seed, stage: shownStage(), outfit: p.outfit, look: p.look }, { bakeScale: bakeScale() });
   game.pet.outfit = p.outfit;
   game.actor = new Actor(game.pet, game.fx);
   audio.voiceBase = BREEDS[p.breed].voice * ({ baby: 1.3, kid: 1.14, grown: 1 }[stageOf(p).id] ?? 1);
@@ -146,6 +174,9 @@ export function setPetStage() {
 
 export function adoptPet(spec) {
   adopt(game.state, spec, game.now());
+  writeMemories(game.state, game.now());
+  // Today counts: the first stamp, whose card waits until the two of them have done a thing or two (did).
+  firstStamp = checkDaily();
   // How big the room is drawn on an open Duo depends on the kind of pet (web/src/fold.js).
   if (game.fold) measure();
   save(true);
@@ -188,7 +219,7 @@ function syncNap() {
   if (!isNative) return;
   const p = game.state.pet;
   const now = game.now();
-  if (p?.asleep && napSent?.startsWith('{"on":true') && now - napAt < 30000) return;
+  if (p?.asleep && napSent?.startsWith('{"on":true') && Math.abs(now - napAt) < 30000) return;
   let nap = { on: false };
   if (p?.asleep) {
     napAt = now;
@@ -281,6 +312,9 @@ export function tickState() {
 // ── Scenes ───────────────────────────────────────────────────────────────────────────────────────
 
 export function goTo(scene, data) {
+  // A menu belongs to the scene that opened it: a round that ended as the player was leaving mustn't leave its
+  // score sheet over the next one.
+  if (scene !== game.scene) game.ui?.hideSheet?.();
   // Coming back into the same scene halfway through (the bath starts over on a resize) is the same go.
   const sameGo = scene === game.scene && round && !round.done;
   game.scene?.exit?.();
@@ -291,12 +325,7 @@ export function goTo(scene, data) {
   }
   game.scene = scene;
   scene.enter?.(data);
-  // A growth that came about somewhere else (the bath, a game played again) shows here: home's.
-  if (grewMeanwhile && scene.grew) {
-    const stage = grewMeanwhile;
-    grewMeanwhile = null;
-    scene.grew(stage);
-  }
+  if (scene.offersNotifications && owed.length) setTimeout(settle, 600);
   if (scene.offersNotifications && happyRound) {
     happyRound = false;
     afterHappyRound();
@@ -312,8 +341,6 @@ let offered = false;
 /** The day (dayNumber) a rating ask for growing up or a streak last reached the app, and whether one is on its way. */
 let askedOn = null;
 let asking = false;
-/** A stage the pet grew into in a scene that can't show it, waiting for home (celebrate). */
-let grewMeanwhile = null;
 
 function beginRound(scene) {
   if (!scene.mode) return;
@@ -411,14 +438,73 @@ export async function askForRatingNicely(moment, { once = false } = {}) {
   }
 }
 
-/** A soft fade to a new scene, covering any baking it needs to do. */
+// ── Wishes and memories (story.js) ───────────────────────────────────────────────────────────────
+
+/** The day-one stamp, waiting for a good moment to show its card. */
+let firstStamp = null;
+
+/**
+ * Something the two of you just did ('walk', 'boop' and so on, story.js): grants a wish if it was one, writes any
+ * new page in the book, and shows them once the pet is home.
+ */
+export function did(...whats) {
+  const now = game.now();
+  if (!game.state.pet) return;
+  const granted = whats.map((what) => note(game.state, what, now)).filter(Boolean);
+  const home = game.scene?.offersNotifications;
+  for (const wish of granted) {
+    track('wish', { wish: wish.wish, all: String(wish.all) });
+    if (home) game.ui?.wishGranted?.(wish);
+    else owe(() => game.ui?.wishGranted?.(wish));
+  }
+  remember();
+  if (granted.length || !game.state.today || game.state.today.did.length < 3) save();
+  if (firstStamp && home && game.state.today.did.length >= 2) {
+    const stamp = firstStamp;
+    firstStamp = null;
+    setTimeout(async () => {
+      await game.ui?.untilQuiet?.();
+      game.ui?.daily(stamp);
+    }, 1600);
+  }
+}
+
+/** Writes any page of the book that's been earned. The ui shows them when nothing else is going on. */
+export function remember() {
+  const fresh = writeMemories(game.state, game.now());
+  for (const id of fresh) {
+    track('memory', { memory: id });
+    game.ui?.newMemory?.(id);
+  }
+}
+
+/** What a finished game or walk earned, waiting to be shown: at home, or before the next go. */
+const owed = [];
+
+/** Keeps what a round earned until settle(), however its score sheet is closed. `show` does the showing. */
+export function owe(show) {
+  owed.push(show);
+}
+
+/** Whether anything is waiting to be shown. */
+export const owing = () => owed.length > 0;
+
+export function settle() {
+  for (const show of owed.splice(0)) show();
+}
+
+let fade = 0;
+
+/** A soft fade to a new scene, covering any baking it needs to do. A later fade takes over from one still closing. */
 export async function fadeTo(scene, data) {
+  const mine = ++fade;
   const veil = document.getElementById('veil');
   veil.classList.add('on');
   await new Promise((r) => setTimeout(r, 260));
+  if (mine !== fade) return;
   goTo(scene, data);
   await new Promise((r) => setTimeout(r, 40));
-  veil.classList.remove('on');
+  if (mine === fade) veil.classList.remove('on');
 }
 
 /**
@@ -437,12 +523,8 @@ export function celebrate(result) {
       game.fx.heartBurst(c[0], c[1], 14);
     }
   }
-  if (result.grew) {
-    track('grow', { stage: result.grew });
-    // Home shows it; the bath and a game played again pass it on, for when the pet is home (goTo).
-    if (game.scene?.grew) game.scene.grew(result.grew);
-    else grewMeanwhile = result.grew;
-  }
+  if (result.grew) track('grow', { stage: result.grew });
+  remember();
   game.ui?.refresh();
   save();
 }
@@ -452,9 +534,12 @@ export function stageInfo() {
 }
 
 export function checkDaily() {
-  if (!game.state.pet) return null;
+  if (!game.state.pet || game.demo) return null;
   const visit = dailyVisit(game.state, game.now());
-  if (visit) save();
+  if (visit) {
+    remember();
+    save();
+  }
   return visit;
 }
 

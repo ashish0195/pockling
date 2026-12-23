@@ -82,8 +82,9 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
     private var openedAt: Date?
     private var flushing = false
     private var token: String?
-    /// The notification card and the rating prompt never share a session (foreground to background).
-    private var offeredCardThisSession = false
+    /// The notification card and the rating prompt keep their distance: after the prompt, no card for the
+    /// rest of the session (foreground to background); after the card, no prompt for `cardGap`.
+    private var offeredCardAt: Date?
     private var askedForReviewThisSession = false
     private let defaults = UserDefaults.standard
 
@@ -208,7 +209,7 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
     @objc private func didBecomeActive() {
         guard openedAt == nil else { return }
         openedAt = Date()
-        offeredCardThisSession = false
+        offeredCardAt = nil
         askedForReviewThisSession = false
         countDayOfUse()
         countSession()
@@ -259,7 +260,7 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
         if let last = defaults.object(forKey: Key.offered) as? Date, Date().timeIntervalSince(last) < 3 * 86_400 {
             return false
         }
-        offeredCardThisSession = true
+        offeredCardAt = Date()
         var props = ["n": String(offers + 1)]
         if let moment { props["at"] = moment }
         track("notif_card", props)
@@ -436,19 +437,31 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
     /// How long after the first session began a later one must start to count toward the rating.
     nonisolated static let sessionGap: TimeInterval = 30 * 60
 
-    /// Whether `askForReview(at:)` would ask now: from the second day of use or the second session
-    /// (so never in the install session itself), once per app version, and not in a session that
-    /// showed the notification card.
+    /// How long the install session must have been in front before a happy moment in it may bring the
+    /// rating prompt.
+    nonisolated static let firstSessionStay: TimeInterval = 5 * 60
+
+    /// How long the rating prompt stays away after the notification card, so the two never come back to back.
+    nonisolated static let cardGap: TimeInterval = 5 * 60
+
+    /// Whether `askForReview(at:)` would ask now: from the second day of use, the second session, or
+    /// `firstSessionStay` into the install session; once per app version; and not within `cardGap` of
+    /// the notification card.
     var reviewIsDue: Bool {
         guard !app.isEmpty else { return false }
-        return Self.ratingDue(days: daysOfUse, sessions: sessionsOfUse, cardThisSession: offeredCardThisSession,
+        let now = Date()
+        return Self.ratingDue(days: daysOfUse, sessions: sessionsOfUse,
+                              inFront: openedAt.map { now.timeIntervalSince($0) } ?? 0,
+                              sinceCard: offeredCardAt.map { now.timeIntervalSince($0) },
                               reviewedVersion: defaults.string(forKey: Key.reviewed), version: Self.version)
     }
 
     /// The rating rule on its own, for `reviewIsDue` and the checks (tests/RatingCheck.swift).
-    nonisolated static func ratingDue(days: Int, sessions: Int, cardThisSession: Bool, reviewedVersion: String?,
-                                      version: String) -> Bool {
-        guard days >= 2 || sessions >= 2, !cardThisSession else { return false }
+    /// `inFront` is how long this session has been in front; `sinceCard`, how long ago it showed the card.
+    nonisolated static func ratingDue(days: Int, sessions: Int, inFront: TimeInterval, sinceCard: TimeInterval?,
+                                      reviewedVersion: String?, version: String) -> Bool {
+        guard days >= 2 || sessions >= 2 || inFront >= firstSessionStay else { return false }
+        if let sinceCard, sinceCard < cardGap { return false }
         return reviewedVersion != version
     }
 
@@ -464,7 +477,9 @@ final class NineIO: NSObject, UNUserNotificationCenterDelegate {
                 .first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene else { return false }
         defaults.set(Self.version, forKey: Key.reviewed)
         askedForReviewThisSession = true
-        track("review_ask", ["at": moment, "days": String(daysOfUse), "sessions": String(sessionsOfUse)])
+        let inFront = openedAt.map { Date().timeIntervalSince($0) } ?? 0
+        track("review_ask", ["at": moment, "days": String(daysOfUse), "sessions": String(sessionsOfUse),
+                             "s": String(Int(inFront.rounded()))])
         AppStore.requestReview(in: scene)
         return true
     }

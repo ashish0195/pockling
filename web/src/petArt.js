@@ -145,9 +145,15 @@ export async function paintPetArt(p) {
       const [patch, px] = canvas2d(face.w, face.h);
       px.drawImage(full, face.x, face.y, face.w, face.h, 0, 0, face.w, face.h);
       const [mask, mx] = canvas2d(face.w, face.h);
-      mx.filter = `blur(${FEATHER / 2}px)`;
       mx.fillStyle = '#fff';
-      mx.fillRect(FEATHER, FEATHER, face.w - FEATHER * 2, face.h - FEATHER * 2);
+      // Soft at the edge, a pixel at a time: the app's web view has no canvas blur.
+      for (let i = 0; i < FEATHER * 2; i++) {
+        const [mw, mh] = [face.w - i * 2, face.h - i * 2];
+        if (mw <= 0 || mh <= 0) break;
+        mx.clearRect(i, i, mw, mh);
+        mx.globalAlpha = (i + 1) / (FEATHER * 2);
+        mx.fillRect(i, i, mw, mh);
+      }
       px.globalCompositeOperation = 'destination-in';
       px.drawImage(mask, 0, 0);
       faces[look] = await png(patch);

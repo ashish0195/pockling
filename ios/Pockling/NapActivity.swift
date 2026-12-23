@@ -30,6 +30,10 @@ enum NapActivity {
             Task { await current.update(content) }
             return
         }
+        // One left from an earlier nap, past its wake time while the app was closed: gone before the new one shows.
+        for old in Activity<NapAttributes>.activities where old.activityState == .stale {
+            Task { await old.end(nil, dismissalPolicy: .immediate) }
+        }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
         let attributes = NapAttributes(name: name, breed: breed, coat: coat, stage: stage, art: body["art"] as? String, started: now)
         _ = try? Activity.request(attributes: attributes, content: content, pushType: nil)

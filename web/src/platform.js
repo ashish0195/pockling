@@ -27,14 +27,41 @@ export function on(event, fn) {
 
 const KEY = 'pockling.save';
 
-export function loadSave() {
+/** How many saves have been written here. Each carries its number, so that of two copies the newer one is known. */
+let saves = 0;
+
+/**
+ * The number of a saved copy, or 0. With it goes the pet's clock: a version from before 1.6 passes the number on as it
+ * found it, but the clock goes on, and what it wrote isn't the save with that number any more.
+ */
+const numberOf = (saved) => (Number.isSafeInteger(saved.saves?.n) && saved.saves.at === saved.pet?.lastTick ? saved.saves.n : 0);
+
+/** Whether the page's copy is certain to be newer than the app's: the phone was too full for the file, and took this one. */
+function isNewer(page, app) {
+  if (!numberOf(page)) return false;
+  // This version never got the file written: the phone was full from the update on.
+  if (!app.saves) return (page.pet?.lastTick ?? 0) >= (app.pet?.lastTick ?? 0);
+  return numberOf(app) > 0 && numberOf(page) > numberOf(app);
+}
+
+function copyFrom(read) {
   try {
-    // The app writes its saved copy into the page before the game starts.
-    const text = window.__pocklingSave ?? localStorage.getItem(KEY);
-    return text ? JSON.parse(text) : null;
+    const saved = JSON.parse(read());
+    return saved && typeof saved === 'object' ? saved : null;
   } catch {
     return null;
   }
+}
+
+/**
+ * The app writes its saved copy into the page before the game starts, and the page has one of its own. The app's is the
+ * one, unless it can't be read or the page's is newer.
+ */
+export function loadSave() {
+  const app = copyFrom(() => window.__pocklingSave);
+  const page = copyFrom(() => localStorage.getItem(KEY));
+  saves = Math.max(0, ...[app, page].map((copy) => copy?.saves?.n).filter(Number.isSafeInteger));
+  return page && (!app || isNewer(page, app)) ? page : app;
 }
 
 /**
@@ -42,7 +69,8 @@ export function loadSave() {
  * from widget.js): the app keeps it on the phone for the widget.
  */
 export function writeSave(state, widget = null) {
-  const text = JSON.stringify(state);
+  saves += 1;
+  const text = JSON.stringify({ ...state, saves: { n: saves, at: state.pet?.lastTick } });
   try {
     localStorage.setItem(KEY, text);
   } catch {
@@ -51,9 +79,11 @@ export function writeSave(state, widget = null) {
   if (bridge) send('save', widget ? { json: text, widget: widget.snapshot, widgetKey: widget.key } : { json: text });
 }
 
+/** Starting over keeps nothing but the count, so that no copy of the old pet can pass for newer than the next one's. */
 export function clearSave() {
   try {
     localStorage.removeItem(KEY);
+    localStorage.setItem(KEY, JSON.stringify({ saves: { n: saves + 1 } }));
   } catch {
     // Nothing to clear.
   }

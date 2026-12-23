@@ -345,6 +345,9 @@ export class Renderer {
       this.canvas.width = w;
       this.canvas.height = h;
     }
+    // The sprites' shader learns the size when it's switched to, and only a face switches away from it: with no pet on
+    // the screen the eggs went on being drawn for the old size, squashed.
+    this.program = null;
   }
 
   texture(source, { mipmap = true, repeat = false, w, h } = {}) {

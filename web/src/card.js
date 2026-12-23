@@ -1,7 +1,7 @@
 // Takes a photo of the pet right off the stage and lays it out as a card to share.
 import { audio } from './audio.js';
 import { BREEDS, coatOf } from './catalog.js';
-import { game } from './game.js';
+import { did, game } from './game.js';
 import { haptic, shareImage, track } from './platform.js';
 import { ageDays, levelOf, stageOf, trait } from './state.js';
 import { TAU } from './util.js';
@@ -132,6 +132,7 @@ export async function takePhoto() {
   const wrap = ui.sheet(`${ui.head('Say cheese!')}
     <img class="card-preview" src="${url}" alt="A photo card of ${name.replace(/"/g, '')}">
     <button class="btn" id="shareCard">Share ${name.replace(/</g, '&lt;')}</button>`);
+  did('photo');
   wrap.querySelector('#shareCard').addEventListener('click', async () => {
     audio.click();
     const text = `Meet ${name}, my Pockling! Hatch your own: https://${SHORT_LINK}`;

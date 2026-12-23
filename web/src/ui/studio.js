@@ -5,7 +5,7 @@
 import { audio } from '../audio.js';
 import { BREEDS, BREED_IDS, IRISES, MARKS, PALETTES, cleanLook, coatOf, partsOf, surpriseLook } from '../catalog.js';
 import { reachOf } from '../fold.js';
-import { game } from '../game.js';
+import { boxOf, game } from '../game.js';
 import { haptic, track } from '../platform.js';
 import { pick } from '../util.js';
 
@@ -31,15 +31,16 @@ export const studio = {
   /**
    * Opens over the scene, in #layer. `spec` is the pet's { breed, coat, look }; `onDone(look)` gets the
    * cleaned look (null for the breed's own). `onLift({ y, scale })` asks the scene to move the pet's feet to y
-   * and draw it at scale, so the pet fits between the title and the panel (fitPet). `kind` is 'hatch' or
-   * 'makeover', for the analytics event.
+   * and draw it at scale, so the pet fits between the title and the panel (fitPet). `onChange(look)` gets each
+   * choice as it's made. `kind` is 'hatch' or 'makeover', for the analytics event.
    */
-  open({ pet, actor, spec, title, intro, keep, kind = 'hatch', onLift = () => {}, onDone }) {
+  open({ pet, actor, spec, title, intro, keep, kind = 'hatch', onLift = () => {}, onChange = () => {}, onDone }) {
     this.pet = pet;
     this.actor = actor;
     this.spec = spec;
     this.kind = kind;
     this.onLift = onLift;
+    this.onChange = onChange;
     this.rest = { y: actor.y, scale: actor.scale };
     this.onDone = onDone;
     this.look = { ...(spec.look ?? {}) };
@@ -163,7 +164,7 @@ export const studio = {
     if (field === 'palette' && !String(value).startsWith('hue:')) this.hueOpen = false;
     this.look = next;
     this.pet.restyle(cleanLook(this.look));
-    this.changes += 1;
+    this.changed();
     if (!quiet) this.react(field);
     this.render();
   },
@@ -177,7 +178,7 @@ export const studio = {
     this.look = next;
     this.pet.restyle(cleanLook(this.look));
     if (final) {
-      this.changes += 1;
+      this.changed();
       this.react('palette');
       this.render();
     } else {
@@ -189,7 +190,7 @@ export const studio = {
     this.look = surpriseLook() ?? {};
     this.hueOpen = String(this.look.palette ?? '').startsWith('hue:');
     this.pet.restyle(cleanLook(this.look));
-    this.changes += 1;
+    this.changed();
     this.react('surprise');
     this.render();
   },
@@ -198,9 +199,14 @@ export const studio = {
     this.look = {};
     this.hueOpen = false;
     this.pet.restyle(null);
-    this.changes += 1;
+    this.changed();
     this.react('reset');
     this.render();
+  },
+
+  changed() {
+    this.changes += 1;
+    this.onChange(cleanLook(this.look));
   },
 
   /** The pet notices every change: a giggle, a hop, a wave, a little dance for a surprise. */
@@ -226,11 +232,11 @@ export const studio = {
       const panel = $('hatch');
       if (!panel || !panel.classList.contains('studio')) return;
       const v = game.view;
-      const title = document.querySelector('.studio-top')?.getBoundingClientRect();
-      const top = title ? title.bottom + 10 : 0;
+      const title = document.querySelector('.studio-top');
+      const top = title ? boxOf(title).bottom + 10 : 0;
       // Held like a book, the panel is on the other page, so the pet can have its whole page and stand lower.
       const book = Boolean(v.crease?.vertical);
-      const bottom = book ? Math.max(this.rest.y, v.h * 0.8) : v.crease ? this.rest.y : Math.min(this.rest.y, panel.getBoundingClientRect().top - 12);
+      const bottom = book ? Math.max(this.rest.y, v.h * 0.8) : v.crease ? this.rest.y : Math.min(this.rest.y, boxOf(panel).top - 12);
       const spec = { ...this.spec, look: cleanLook(this.look) ?? undefined };
       // How tall and wide it is for each unit of scale: its reach (fold.js, a grown pet at scale 1), by its stage.
       const reach = reachOf(spec);

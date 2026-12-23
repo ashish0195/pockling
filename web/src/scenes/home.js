@@ -5,15 +5,19 @@ import { audio } from '../audio.js';
 import { drawSky, roomLayout } from '../bake/room.js';
 import { FOODS, OUTFITS, STAGES } from '../catalog.js';
 import { catchWindowFlake, festivalNow, festivalSettings, windowFlakeDue } from '../festival.js';
-import { ambient, petLight, bakeScale, celebrate, checkDaily, defineRoomArt, game, onStageX, refreshLight, save, setPetStage } from '../game.js';
+import { ambient, petLight, bakeScale, boxOf, celebrate, defineRoomArt, did, game, onStageX, refreshLight, save, setPetStage } from '../game.js';
 import { CREASE_GAP, reachOf, SWAY } from '../fold.js';
 import { motion } from '../particles.js';
 import { GROUND } from '../pet.js';
 import { haptic, purr as hapticPurr, setKeepAwake, track } from '../platform.js';
 import { cuddle, feed, goToSleep, levelOf, mood, stageOf, tasteOf, talked, wakeUp } from '../state.js';
+import { dreamToTell, DREAMS, wokenEarly } from '../story.js';
 import { talkMode } from '../talk.js';
 import { drawSnow, makeSnow, overcast, updateSnow, windowFlakeAt } from './snow.js';
 import { clamp, lerp, pick, rand, smooth, Spring, TAU } from '../util.js';
+
+/** How far a finger goes over its fur to make a nice long stroke, in the pet's own units: about once across it. */
+const LONG_STROKE = 150;
 
 const THOUGHTS = { hungry: '🍎', sleepy: '🌙', dirty: '🫧', lonely: '💗', bored: '🎾' };
 
@@ -50,6 +54,14 @@ function glassAt(share, at, lo, hi, dip = 0) {
   return { cx: Math.min(st.cx, c.a - CREASE_GAP - side * big), big, targetY: middle + GROUND * big * s };
 }
 
+/** Scenes that move the pet out of its place in the room: a touch, or a settle, leaves them to finish. */
+const staged = new WeakSet();
+const onStageFor = (scene) => function start(...args) {
+  const script = scene.apply(this, args);
+  staged.add(script);
+  return script;
+};
+
 export const home = {
   talkable: true,
   // Back here after a game that ended well, the app may offer reminders (game.js).
@@ -77,6 +89,10 @@ export const home = {
     this.touch = null;
     this.drag = null;
     this.falling = null;
+    this.carrying = false;
+    this.inBed = false;
+    this.eating = null;
+    this.swallow = null;
     this.fallers = [];
     this.thrown = null;
     this.thought = null;
@@ -103,6 +119,7 @@ export const home = {
   },
 
   exit() {
+    this.swallow?.();
     hapticPurr(false);
     audio.purr(false);
     setKeepAwake(false);
@@ -118,8 +135,8 @@ export const home = {
     this.lift.target = 0;
     this.pan.target = 0;
     if (!sheet) return;
-    const box = sheet.getBoundingClientRect();
-    const outer = wrap.getBoundingClientRect();
+    const box = boxOf(sheet);
+    const outer = boxOf(wrap);
     if (box.width < outer.width * 0.8) {
       this.pan.target = Math.max(0, actor.x - (outer.width - box.width) / 2);
       return;
@@ -167,6 +184,7 @@ export const home = {
     this.flake = null;
     if (!result) return;
     save(true);
+    did('flake');
     const name = game.state.pet.name;
     fx.sparkles(x, y, 12, 40 * view.u);
     fx.stars(x, y, 6);
@@ -209,6 +227,7 @@ export const home = {
     }
     this.spawnMotes(dt);
 
+    this.settleDown(dt);
     if (this.falling) this.updateFall(dt);
     if (this.carrying) this.updateCarry(dt);
     this.updateTouch(dt);
@@ -227,8 +246,19 @@ export const home = {
       if (this.thought.t <= 0) this.thought = null;
     }
 
+    // A dream to tell, once it's up.
+    if (state.dream && !state.pet.asleep && !this.inBed && dreamToTell(state)) game.ui.tellDreams();
+
     // Zzz while asleep, and it wakes itself when rested.
     if (state.pet.asleep) {
+      // What it's dreaming about, in a bubble over the bed, a picture at a time.
+      const icons = DREAMS[state.dream?.id]?.icons;
+      this.dreamIn = (this.dreamIn ?? 4) - dt;
+      if (icons && this.inBed && this.dreamIn <= 0) {
+        this.dreamAt = (this.dreamAt ?? -1) + 1;
+        this.thought = { icon: icons[this.dreamAt % icons.length], t: 3.4 };
+        this.dreamIn = this.dreamAt % icons.length === icons.length - 1 ? 9 : 3.6;
+      }
       this.zzzIn = (this.zzzIn ?? 1) - dt;
       if (this.zzzIn <= 0) {
         this.zzzIn = 1.5;
@@ -245,6 +275,41 @@ export const home = {
     }
   },
 
+  /**
+   * Scenes that move the pet out of its place in the room (`staged`, below) end with it back there. If anything
+   * cuts one short, it eases back to its feet on the floor at its own size, rather than staying huge, small or in
+   * the air. A pet woken and then cut short gets up out of bed.
+   */
+  settleDown(dt) {
+    const { actor, pet, view } = game;
+    if (this.eating && !actor.busy) this.eating = null;
+    if (this.onStage || this.carrying || this.falling || pet.asleep || game.state.pet.asleep) return;
+    if (this.inBed) {
+      if (!actor.busy) actor.play(this.outOfBed());
+      return;
+    }
+    const k = Math.min(1, dt * 9);
+    actor.scale += (1 - actor.scale) * k;
+    actor.y += (view.floorY - actor.y) * k;
+    if (Math.abs(actor.scale - 1) < 0.002) actor.scale = 1;
+    if (Math.abs(actor.y - view.floorY) < 0.3) actor.y = view.floorY;
+    if (actor.busy) return;
+    if (actor.air) actor.air = actor.air < 0.5 ? 0 : actor.air * (1 - k);
+    if (this.unsung) this.sing();
+    // It grew, somewhere it couldn't show it: in the bath, on a walk, or as it was tucked in.
+    if (game.state.grew && !this.touch && !this.drag && !this.talk) this.grew(game.state.grew);
+  },
+
+  /** In a staged scene: up at the glass, or on its way in or out of bed. */
+  get onStage() {
+    return staged.has(game.actor.script);
+  },
+
+  /** Busy with something a touch shouldn't break off: a staged scene, or a mouthful. */
+  get bigMoment() {
+    return this.onStage || Boolean(this.eating);
+  },
+
   idle() {
     const { actor } = game;
     const state = game.state;
@@ -257,7 +322,8 @@ export const home = {
     }
     if (m === 'joyful' && Math.random() < 0.14) {
       // With Reduce Motion, a wave instead of coming right up to the glass.
-      actor.play(motion.reduced ? actor.wave() : this.pressGlass());
+      if (motion.reduced) actor.play(actor.wave());
+      else actor.play(this.pressGlass());
       return;
     }
     if (Math.random() < 0.3) {
@@ -287,7 +353,7 @@ export const home = {
   // ── Fun on the glass ──
 
   /** Comes right up to the screen and squishes its nose on the glass, fogging it up. */
-  *pressGlass() {
+  pressGlass: onStageFor(function* pressGlass() {
     const { actor, pet, view } = game;
     const { cx, big, targetY } = glassAt(0.92, 0.5, 1.6, 3.4);
     const startX = actor.x;
@@ -339,10 +405,10 @@ export const home = {
     actor.relax('smile');
     yield 0.5;
     actor.relax();
-  },
+  }),
 
   /** A big wet lick right across the screen. */
-  *lickGlass() {
+  lickGlass: onStageFor(function* lickGlass() {
     const { actor, pet, view } = game;
     // The lick starts 40 units lower (below).
     const { cx, big, targetY } = glassAt(0.95, 0.46, 1.6, 3.2, 40);
@@ -392,7 +458,7 @@ export const home = {
     actor.relax('smile');
     yield 0.4;
     actor.relax();
-  },
+  }),
 
   // ── Touch ──
 
@@ -422,8 +488,26 @@ export const home = {
       this.touch.mode = 'sleep';
       return;
     }
+    if (this.bigMoment) {
+      // It carries on with what it's doing, and loves the attention.
+      this.touch.mode = 'busy';
+      if (part) {
+        if (part === 'nose') {
+          pet.r.noseS.kick(9);
+          audio.boop();
+          did('boop');
+        } else {
+          audio.chirrup();
+        }
+        pet.jiggle(6);
+        haptic('soft');
+        game.fx.hearts(x, y - 10, 2, 22);
+        celebrate(cuddle(game.state, 1.2, game.now()));
+      }
+      return;
+    }
     pet.lookAt([x, y]);
-    if (part && !this.bigMoment) {
+    if (part) {
       if (actor.busy) actor.stop();
       actor.relax(pet.face === 'neutral' ? 'smile' : pet.face);
       const l = pet.toLocal(x, y);
@@ -448,7 +532,7 @@ export const home = {
     t.moved += step;
     t.x = x;
     t.y = y;
-    if (t.mode === 'sleep') return;
+    if (t.mode === 'sleep' || t.mode === 'busy') return;
     pet.lookAt([x, y]);
     if (t.mode === 'floor' && !this.bigMoment) {
       const part = pet.hit(x, y);
@@ -505,6 +589,11 @@ export const home = {
           this.startRub(t);
         }
       }
+      // Held close, then lifted.
+      if (t.mode === 'cuddle' && (y - t.y0 < -55 * pet.anchors.unit || Math.hypot(x - t.x0, y - t.y0) > 120 * pet.anchors.unit)) {
+        this.endCuddle();
+        this.pickUp(t);
+      }
       if (t.mode === 'carry') {
         this.carryTo = [x, y];
       }
@@ -520,10 +609,16 @@ export const home = {
     if (!t || t.id !== id) return;
     this.touch = null;
     const { pet, actor } = game;
+    if (t.mode === 'busy') return;
     pet.lookAt(null);
     pet.r.press.target = 0;
     pet.r.pull.target = 0;
     if (t.mode === 'sleep') return;
+    // Stroked a good way, in one go or in a few.
+    if (this.stroked > LONG_STROKE) {
+      this.stroked = 0;
+      did('stroke');
+    }
     if (t.mode === 'rub') {
       this.stopRub();
       actor.relax('smile');
@@ -562,6 +657,7 @@ export const home = {
     pet.r.press.target = 0;
     if (part === 'nose') {
       actor.play(actor.boop());
+      did('boop');
     } else if (part === 'belly') {
       const now = game.time;
       this.tickles = now - this.tickleAt < 1.4 ? this.tickles + 1 : 1;
@@ -569,6 +665,7 @@ export const home = {
       if (this.tickles >= 5) {
         this.tickles = 0;
         actor.play(actor.rollOver());
+        did('roll');
       } else {
         actor.play(actor.giggle());
       }
@@ -634,6 +731,7 @@ export const home = {
     this.heartStep += step;
     const gain = step * 0.03;
     this.rubGain += gain;
+    this.stroked = (this.stroked ?? 0) + step / (pet.anchors.unit || 1);
     const res = cuddle(game.state, gain, game.now());
     if (res.levelUp || res.grew) celebrate(res);
     if (this.heartStep > 62) {
@@ -708,8 +806,10 @@ export const home = {
     audio.purr(false);
     hapticPurr(false);
     actor.relax('happy');
-    if ((this.cuddleTime ?? 0) > 1.1) actor.play(this.afterCuddle());
-    else actor.play((function* () {
+    if ((this.cuddleTime ?? 0) > 1.1) {
+      actor.play(this.afterCuddle());
+      did('hug');
+    } else actor.play((function* () {
       yield 0.5;
       actor.relax();
     })());
@@ -720,7 +820,7 @@ export const home = {
     game.pet.setFace('happy');
     audio.happy();
     yield 0.3;
-    if (!motion.reduced && Math.random() < 0.5) yield* this.lickGlass();
+    if (!motion.reduced && Math.random() < 0.5) actor.play(this.lickGlass());
     else yield* actor.wave();
   },
 
@@ -772,6 +872,7 @@ export const home = {
   drop() {
     const { pet, actor } = game;
     this.carrying = false;
+    did('carry');
     pet.r.sy.target = 1.04;
     pet.r.sx.target = 0.97;
     pet.r.lean.target = 0;
@@ -817,6 +918,7 @@ export const home = {
     const { actor, pet } = game;
     audio.unlock();
     audio.plop();
+    this.swallow?.();
     if (actor.busy) actor.stop();
     actor.relax('smile');
     this.drag = { id, food: foodId, x, y, near: 0, grown: 0 };
@@ -876,6 +978,8 @@ export const home = {
     audio.unlock();
     audio.whoosh();
     const m = pet.anchors.mouth ?? [view.w / 2, view.h / 2];
+    this.swallow?.();
+    if (this.thrown) this.fallers.push({ food: this.thrown.food, x: this.thrownX(this.thrown), y: this.thrownY(this.thrown), vy: 0, vx: 0, r: 0, age: 0 });
     this.thrown = { food: foodId, x0: view.stage.cx, y0: view.h - 60 * view.u, x1: m[0], y1: m[1], t: 0, dur: 0.46 };
     game.actor.stop();
     pet.setFace('drool');
@@ -931,6 +1035,7 @@ export const home = {
   giveFood(foodId) {
     const { actor } = game;
     const s = game.state;
+    this.swallow?.();
     const taste = tasteOf(s.pet.breed, foodId);
     if (taste !== 'hate' && s.pet.tummy >= 97) {
       actor.play(this.refuse());
@@ -964,9 +1069,9 @@ export const home = {
     pet.r.pitch.target = 0.04;
     audio.chomp();
     pet.mouthExtra = 0.55;
-    yield 0.13;
 
     if (taste === 'hate') {
+      yield 0.13;
       // One nibble, then the face.
       pet.mouthExtra = 0;
       pet.setFace('chew');
@@ -988,6 +1093,7 @@ export const home = {
       this.eating = null;
       const result = feed(s, foodId, game.now());
       if (result.ok) track('feed', { food: foodId, taste });
+      save();
       for (let i = 0; i < 3; i++) {
         pet.r.yaw.target = i % 2 ? -0.28 : 0.28;
         yield 0.13;
@@ -1003,6 +1109,23 @@ export const home = {
       return;
     }
 
+    // It's as good as eaten: another bite, or anything else that breaks in, finishes this one first (swallow).
+    this.swallow = () => {
+      this.swallow = null;
+      this.eating = null;
+      const fresh = !s.foodsTried.includes(foodId);
+      const result = feed(s, foodId, game.now());
+      if (result.ok) {
+        track('feed', { food: foodId, taste });
+        did('feed', ...(fresh ? ['taste'] : []), ...(taste === 'love' ? ['favourite'] : []));
+      }
+      game.ui.refresh();
+      // A new level or a growth shows after the snack's own cheer.
+      this.unsung = result;
+      save();
+    };
+
+    yield 0.13;
     // Three good bites.
     for (let b = 0; b < 3; b++) {
       pet.mouthExtra = 0;
@@ -1012,8 +1135,8 @@ export const home = {
       haptic('soft');
       const m = pet.anchors.mouth;
       if (m) fx.crumbs(m[0], m[1], 5);
-      this.eating.stage = Math.min(b + 1, 2);
-      if (b === 2) this.eating = null;
+      if (b === 2) this.swallow?.();
+      else this.eating.stage = b + 1;
       for (let c = 0; c < 2; c++) {
         pet.r.mw.target = 0.72;
         pet.r.mo.target = 0.14;
@@ -1034,9 +1157,6 @@ export const home = {
     pet.r.sy.target = 1;
     audio.gulp();
     pet.squash(-0.08);
-    const result = feed(s, foodId, game.now());
-    if (result.ok) track('feed', { food: foodId, taste });
-    game.ui.refresh();
     yield 0.14;
     const c = pet.anchors.center;
     if (taste === 'love') {
@@ -1070,10 +1190,16 @@ export const home = {
       yield 0.5;
     }
     actor.relax('smile');
-    celebrate(result);
-    save();
+    this.sing();
     yield 0.4;
     actor.relax();
+  },
+
+  /** What a snack earned (a new level, growing up), if it hasn't been shown yet. */
+  sing() {
+    const result = this.unsung;
+    this.unsung = null;
+    if (result) celebrate(result);
   },
 
   // ── Bedtime ──
@@ -1081,6 +1207,11 @@ export const home = {
   sleep() {
     const { actor } = game;
     const s = game.state;
+    // Already on its way, or not up yet.
+    if (s.pet.asleep || this.inBed) return;
+    this.swallow?.();
+    // It can't listen and copy you in its sleep.
+    if (this.talk) talkMode.stop();
     const r = goToSleep(s, game.now());
     if (!r.ok) {
       actor.play(this.notSleepy());
@@ -1110,7 +1241,7 @@ export const home = {
     actor.relax();
   },
 
-  *goToBed() {
+  goToBed: onStageFor(function* goToBed() {
     const { actor, pet } = game;
     const bed = this.layout.bed;
     pet.setFace('sleepy');
@@ -1132,7 +1263,7 @@ export const home = {
     pet.squash(0.1);
     this.layInBed();
     audio.yawn();
-  },
+  }),
 
   layInBed() {
     const { actor, pet } = game;
@@ -1156,19 +1287,25 @@ export const home = {
 
   /** Lights on. Called by the Wake button, or by itself when fully rested. */
   wake() {
-    const { actor, pet } = game;
+    const { pet } = game;
+    // The Wake button, before it could dream of anything; or rested, and up by itself.
+    if (game.state.pet.asleep && wokenEarly(game.state, game.now())) game.ui.toast(`${game.state.pet.name} was only just dozing off`);
     wakeUp(game.state, game.now());
     this.dim.target = 0;
     pet.asleep = false;
+    // Woken before it was even in: it's on the floor, so there's no bed to climb out of.
+    const early = !this.inBed;
     audio.stopMusic();
     audio.startMusic('day');
-    actor.play(this.outOfBed());
+    if (early) game.actor.relax('smile');
+    if (early) game.actor.stop();
+    else game.actor.play(this.outOfBed());
     game.ui.show('home');
     game.ui.refresh();
     save();
   },
 
-  *outOfBed() {
+  outOfBed: onStageFor(function* outOfBed() {
     const { actor, pet, view } = game;
     pet.setFace('sleepy');
     pet.r.sy.target = 1;
@@ -1198,14 +1335,15 @@ export const home = {
     actor.relax('smile');
     yield 0.2;
     actor.relax();
-  },
+  }),
 
   // ── Things that happen to the pet ──
 
   grew(stageId) {
     const { actor, pet, fx } = game;
     const name = STAGES.find((s) => s.id === stageId).name;
-    actor.play((function* () {
+    // Staged: a tap mustn't stop it halfway to its new size.
+    actor.play(onStageFor(function* grow() {
       pet.setFace('starry');
       const c = pet.anchors.center;
       yield 0.2;
@@ -1221,6 +1359,9 @@ export const home = {
         fx.ring(c[0], c[1], 420);
         fx.confetti(c[0], c[1] - 80, 60, 170);
       }
+      // Shown now, and not before: if a button takes it away from here first, it grows when it's back.
+      game.state.grew = null;
+      save();
       setPetStage();
       pet.squash(-0.2);
       pet.jiggle(14);
@@ -1235,6 +1376,7 @@ export const home = {
   talked() {
     const res = talked(game.state, game.now());
     celebrate(res);
+    did('talk');
   },
 
   // ── Drawing ──

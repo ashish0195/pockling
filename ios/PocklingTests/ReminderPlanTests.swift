@@ -291,6 +291,29 @@ struct ReminderPlanTests {
         #expect(grown.reminders.allSatisfy { !$0.line.id.hasPrefix("grow.") })
     }
 
+    @Test func aDreamIsWorthComingBackFor() throws {
+        let now = Self.date(17, 21)
+        // Tucked in at 9 pm: up long before 6 pm the next day, with its dream still to tell.
+        var pet = Self.pet(PetNeeds(tummy: 60, clean: 60, energy: 30, fun: 60, love: 60, asleep: true), at: now)
+        #expect(Self.plan(now: now, lastVisit: now, pet: pet).reminders.allSatisfy { $0.line.id != "dream" })
+        pet.dreamt = true
+        let plan = Self.plan(now: now, lastVisit: now, pet: pet)
+        #expect(plan.reminders.map { $0.line.id == "dream" } == [true, false, false, false, false, false, false])
+        #expect(plan.reminders[0].title == "Mochi had a dream")
+        // Not again the next evening it could be said.
+        let day = ReminderPlan.gameDay(of: now, calendar: Self.india) + 1
+        #expect(ReminderPlan.pick(day: day, away: 1, evening: Self.date(18, 18), pet: pet, lastLine: nil,
+                                  history: [day - 1: "dream"]).id != "dream")
+        // Tucked in just before the evening, it's still asleep: nothing to tell yet.
+        var sleeper = Self.pet(PetNeeds(tummy: 60, clean: 60, energy: 0, fun: 60, love: 60, asleep: true), at: Self.date(18, 17))
+        sleeper.dreamt = true
+        #expect(ReminderPlan.pick(day: day, away: 1, evening: Self.date(18, 18), pet: sleeper, lastLine: nil, history: [:]).id != "dream")
+        // From the game's save, as 1.6 keeps it, and from one that has none.
+        let save = #"{"v":1,"pet":{"breed":"bunling","name":"Pip","asleep":true},"dream":{"id":"sea","from":1794916800000}}"#
+        #expect(try #require(ReminderPet(save: save)).dreamt)
+        #expect(try #require(ReminderPet(save: #"{"v":1,"pet":{"breed":"bunling","name":"Pip"},"dream":null}"#)).dreamt == false)
+    }
+
     @Test func everyLineFitsAndNeverMentionsAPrice() {
         let breeds = ["kitling", "bunling", "puppling", "cubling", "foxling", "drakling", "unknown"]
         for line in ReminderPlan.pool {

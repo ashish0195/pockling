@@ -10,7 +10,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { drive } from './drive.mjs';
 
-// The words in *stars* are picked out in the accent colour.
+// The words in *stars* are picked out in the accent colour. `on` has the headline for a device it isn't true on.
 const SHOTS = [
   { name: 'glass', title: 'Your cute\n*virtual pet*', from: '#fff4d1', to: '#ffcf8f' },
   // 1.4: create your own pet, in the studio just after hatching.
@@ -19,7 +19,12 @@ const SHOTS = [
   // (docs/aso/store/captures/, docs/ASO.md), and on the iPhone Duo's simulator for its set. Not on iPad: on an
   // iPad Home Screen the widget is too small to read.
   { name: 'widget', title: 'On your\n*Home Screen*', from: '#eaf5ff', to: '#bcd8ff', only: ['phone', 'duo'] },
-  { name: 'love', title: 'Stroke it.\n*Feel it purr.*', from: '#ffeadf', to: '#ffb9ca' },
+  // 1.6: the egg that feels where you touch it, the dream it tells, and its book.
+  { name: 'egg', title: 'It feels you there\n*before it hatches*', from: '#fff0dd', to: '#e3d4ff' },
+  { name: 'dream', title: 'It dreams about\n*your day together*', from: '#4a4596', to: '#25204f', night: true },
+  { name: 'book', title: 'Every first,\n*in its own book*', from: '#fff1f7', to: '#ffc4df' },
+  // An iPad plays the purr, but it doesn't vibrate.
+  { name: 'love', title: 'Stroke it.\n*Feel it purr.*', on: { ipad: 'Stroke it.\n*Hear it purr.*' }, from: '#ffeadf', to: '#ffb9ca' },
   { name: 'feed', title: 'Feed it.\n*It has opinions.*', from: '#f1e9ff', to: '#cbb8ff' },
   { name: 'kinds', title: 'Kitten, puppy, bunny,\n*fox, bear or dragon*', from: '#eaf5ff', to: '#bcd8ff', kinds: true },
   { name: 'bath', title: 'Bubble bath,\n*rubber duck*', from: '#e4fbf6', to: '#9fe6dc' },
@@ -42,9 +47,9 @@ const PAGES = {
 };
 const PAGE = process.env.PAGE;
 if (PAGE && !PAGES[PAGE]) throw new Error(`no page ${PAGE}: ${Object.keys(PAGES).join(', ')}`);
-// The main set (1.4): the studio comes second, in place of the six kinds standing together, which the custom
-// pages keep.
-const MAIN = ['glass', 'make', 'widget', 'love', 'feed', 'bath', 'walk', 'talk', 'hide', 'sleep', 'dress'];
+// The main set (1.6): the pet, the egg that knows you're there and the studio lead, then what comes of looking after
+// it. The six kinds together, the bath, talk-back and the outfits stay in the custom pages' sets.
+const MAIN = ['glass', 'egg', 'make', 'love', 'dream', 'book', 'widget', 'hide', 'feed', 'walk', 'sleep'];
 const LIST = (PAGE ? PAGES[PAGE] : MAIN).map((s) => (typeof s === 'string' ? SHOTS.find((x) => x.name === s) : s));
 
 // The kinds, as tools/store-shots.mjs draws them (kinds-<breed>.png), in the headline's order, each with
@@ -120,7 +125,7 @@ function page(shot, set, shotsDir) {
   const top = H * set.top;
   const accent = shot.night ? '#ffd76e' : '#f0407c';
   const ink = shot.night ? '#ffffff' : '#4a3540';
-  const title = shot.title.split('\n').map((line) => `<span>${line.replace(/\*(.+?)\*/g, '<em>$1</em>')}</span>`).join('<br>');
+  const title = (shot.on?.[set.raw] ?? shot.title).split('\n').map((line) => `<span>${line.replace(/\*(.+?)\*/g, '<em>$1</em>')}</span>`).join('<br>');
   const mark = shot.night ? star : heart;
   const a = shot.night ? 0.8 : 0.62;
   const deco = [

@@ -50,6 +50,8 @@ struct ReminderPet: Equatable {
     /// The stamp book: the game day of the last daily stamp, and how many days in a row it has been stamped.
     var lastStampDay: Int?
     var streak: Int
+    /// It has had a dream it hasn't told yet (1.6, web/src/story.js): told the next time it's awake in the game.
+    var dreamt = false
 
     /// The pet in a save, or nil before an egg has hatched (or if the save can't be read).
     init?(save: String?) {
@@ -68,6 +70,7 @@ struct ReminderPet: Equatable {
         lastCareDay = number("lastCareDay").map { Int($0) }
         lastStampDay = number("lastVisit", in: root).map { Int($0) }
         streak = Int(number("streak", in: root) ?? 0)
+        dreamt = (root["dream"] as? [String: Any])?["id"] is String
     }
 
     init(name: String, breed: String, needs: PetNeeds, at: Date, careDays: Int = 3, lastCareDay: Int? = nil,
@@ -290,6 +293,11 @@ enum ReminderPlan {
                               body: "One more day of care and I'll be all grown up. Shall we do it today? 🌟", when: .any),
     ]
 
+    /// The first evening away from a pet that was tucked in, once it's up: it tells its dream when the game opens.
+    static let dream = ReminderLine(id: "dream", title: "{name} had a dream",
+                                    body: "It was a strange one, even for me. I've been saving it up to tell you. 💭",
+                                    when: .awake)
+
     /// The third evening away, in place of that day's line. The game's own daily card says a pet that
     /// was missed "waited at the door".
     static let comeback = ReminderLine(id: "comeback", title: "{name} is watching the door",
@@ -316,7 +324,7 @@ enum ReminderPlan {
 
     /// Every line, for the tests.
     static var pool: [ReminderLine] {
-        cycle + [streak] + growing.values.sorted { $0.id < $1.id } + [comeback] + eggCycle + [eggComeback]
+        cycle + [streak, dream] + growing.values.sorted { $0.id < $1.id } + [comeback] + eggCycle + [eggComeback]
     }
 
     // MARK: Planning
@@ -372,7 +380,8 @@ enum ReminderPlan {
 
     /// The day's line. The third day away gets the come-back line. The day after a visit that kept a
     /// streak going gets the streak line (every third day at most), and a pet one day of care from growing
-    /// up says so (once a week at most). Otherwise days take turns: one says how the pet is (hungry,
+    /// up says so (once a week at most). On the first day away, a pet with a dream to tell says that (every
+    /// third day at most). Otherwise days take turns: one says how the pet is (hungry,
     /// sleepy, grubby, lonely or bored, whichever will be true that evening), the next asks you to come
     /// and do something together. Each picks the line that has waited longest, never yesterday's.
     static func pick(day: Int, away: Int, evening: Date, pet: ReminderPet?, lastLine: String?,
@@ -390,6 +399,7 @@ enum ReminderPlan {
             return line
         }
         let needs = pet.needs(at: evening)
+        if away == 1, pet.dreamt, isTrue(dream.when, of: needs), !usedSince(dream, daysAgo: 2) { return dream }
         let wants = cycle.filter { $0.when.isWant && isTrue($0.when, of: needs) }
         let invitations = cycle.filter { !$0.when.isWant && isTrue($0.when, of: needs) }
         let (first, second) = day % 2 == 0 ? (wants, invitations) : (invitations, wants)

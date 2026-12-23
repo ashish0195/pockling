@@ -320,8 +320,49 @@ test('daily visit ignores a clock moved back, so it can\'t be farmed', () => {
   const s = game();
   dailyVisit(s, T0);
   const berries = s.berries;
-  assert.equal(dailyVisit(s, T0 - 3 * DAY), null);
+  // Flying west across midnight, or a clock put back a day.
+  assert.equal(dailyVisit(s, T0 - DAY), null);
   assert.equal(s.berries, berries);
+  assert.equal(dailyVisit(s, T0), null);
+});
+
+test('stamps carry on once a clock that was far ahead is put right', () => {
+  const s = game();
+  dailyVisit(s, T0);
+  dailyVisit(s, T0 + DAY);
+  // The date is set wrong by a year, and then put right the next day.
+  dailyVisit(s, T0 + 366 * DAY);
+  const visit = dailyVisit(s, T0 + 2 * DAY);
+  assert.equal(visit?.streak, 3, 'the days before it still count');
+  assert.deepEqual(s.stamps.map((x) => x.day - s.stamps[0].day), [0, 1, 2]);
+  // Put right on a day that already has its stamp: no second one.
+  dailyVisit(s, T0 + 400 * DAY);
+  assert.equal(dailyVisit(s, T0 + 2 * DAY), null);
+  assert.equal(s.streak, 3);
+});
+
+test('a clock that was behind for a while costs no stamps', () => {
+  let s = game();
+  for (let d = 0; d < 10; d++) dailyVisit(s, T0 + d * DAY);
+  const before = structuredClone(s.stamps);
+  // The date is wrong for a moment, by six days, and put right the same day, in a new launch each time.
+  dailyVisit(s, T0 + 3 * DAY);
+  s = migrate(JSON.parse(JSON.stringify(s)));
+  assert.equal(dailyVisit(s, T0 + 9 * DAY), null, 'today has its stamp');
+  assert.deepEqual(s.stamps, before);
+  assert.equal(s.streak, 10);
+  // By years, as a phone can be after its battery ran flat, and right again the next morning.
+  dailyVisit(s, new Date(2001, 0, 1, 9).getTime());
+  s = migrate(JSON.parse(JSON.stringify(s)));
+  assert.equal(dailyVisit(s, T0 + 10 * DAY)?.streak, 11, 'the streak goes on');
+  assert.deepEqual(s.stamps.slice(-11, -1), before);
+  assert.equal('later' in s, false, 'and nothing is left aside');
+  // A date that was ahead: when it comes round it's a day like any other.
+  dailyVisit(s, T0 + 13 * DAY);
+  dailyVisit(s, T0 + 11 * DAY);
+  dailyVisit(s, T0 + 12 * DAY);
+  assert.equal(dailyVisit(s, T0 + 13 * DAY)?.streak, 14);
+  assert.equal(new Set(s.stamps.map((x) => x.day)).size, s.stamps.length, 'one stamp a day');
 });
 
 test('daily visit crosses a daylight-saving change as one day', () => {
@@ -396,4 +437,15 @@ test('migrate survives junk and fills gaps without losing the pet', () => {
   assert.equal(m.pet.tummy, 0);
   assert.equal(m.pet.love, 100);
   assert.equal(migrate({ pet: { breed: 'nonsense' } }).pet, null);
+});
+
+test('growing up is in the save the moment it happens, whatever was going on', () => {
+  for (const care of [(s) => walked(s, 100, 0, false, T0), (s) => played(s, 'fetch', 5, T0), (s) => finishBath(s, T0)]) {
+    const s = game();
+    s.pet.careDays = 1;
+    s.pet.lastCareDay = null;
+    assert.equal(care(s)?.grew ?? s.grew, 'kid');
+    assert.equal(s.grew, 'kid');
+    assert.equal(migrate(JSON.parse(JSON.stringify(s))).grew, 'kid', 'and survives being closed');
+  }
 });

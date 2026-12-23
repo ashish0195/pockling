@@ -4,6 +4,19 @@
  * Breeds differ in their ears, tail, markings and voice. Coats are colour schemes:
  * fur runs from deepest shadow to brightest light.
  */
+/**
+ * How a Pockling turned out, from how its egg was treated (scenes/hatch.js): what you did most decides its nature,
+ * and with it which of its breed's four coats it has. `coat` is that coat's place in the list; `hello` is said as
+ * it hatches, and `egg` is what it remembers of being inside (story.js).
+ */
+export const NATURES = {
+  gentle: { by: 'rub', name: 'Gentle', coat: 0, hello: 'You stroked its egg. It came out gentle!', egg: 'somebody stroking the shell' },
+  cuddly: { by: 'hold', name: 'Cuddly', coat: 1, hello: 'You held its egg close. It came out cuddly!', egg: 'somebody holding me close' },
+  brave: { by: 'rock', name: 'Brave', coat: 2, hello: 'You rocked its egg. It came out brave!', egg: 'somebody rocking me' },
+  cheeky: { by: 'tap', name: 'Cheeky', coat: 3, hello: 'You knocked on its egg. It came out cheeky!', egg: 'somebody knocking' },
+};
+export const NATURE_IDS = Object.keys(NATURES);
+
 export const BREEDS = {
   kitling: {
     name: 'Kitling',

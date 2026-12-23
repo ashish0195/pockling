@@ -1,7 +1,7 @@
 // Bath time. Soap it up, rinse it off, towel it dry until it poofs up twice its size.
 import { audio } from '../audio.js';
 import { CREASE_GAP, reachOf } from '../fold.js';
-import { celebrate, fadeTo, game, quality, roundDone, save } from '../game.js';
+import { celebrate, did, fadeTo, game, owe, quality, roundDone, save } from '../game.js';
 import { makeCanvas } from '../bake/paint.js';
 import { GROUND } from '../pet.js';
 import { haptic, purr as hapticPurr } from '../platform.js';
@@ -384,11 +384,13 @@ export const bath = {
     setClean(game.state, 100);
     game.ui.refresh();
     save();
+    // Shown once home, whether it's this that goes there or the ✕.
+    owe(() => celebrate(result));
+    did('bath');
     roundDone();
     yield 1.6;
     pet.setFace('smile');
     yield 0.7;
-    celebrate(result);
     fadeTo(home);
   },
 

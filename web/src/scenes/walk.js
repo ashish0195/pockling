@@ -5,7 +5,7 @@ import { audio } from '../audio.js';
 import { drawPark, definePark, strip } from '../bake/park.js';
 import { drawSky } from '../bake/room.js';
 import { BREEDS, BREED_IDS } from '../catalog.js';
-import { ambient, celebrate, fadeTo, game, onStageX, petLight, quality, refreshLight, roundDone, save } from '../game.js';
+import { ambient, celebrate, did, fadeTo, game, onStageX, owe, petLight, quality, refreshLight, roundDone, save } from '../game.js';
 import { few, motion } from '../particles.js';
 import { Pet } from '../pet.js';
 import { festivalNow, festivalSettings, findWalkFlake, walkFlakesLeft } from '../festival.js';
@@ -91,7 +91,7 @@ export const walk = {
 
   layer() {
     document.getElementById('layer').innerHTML = `
-      <div class="gamebar">
+      <div class="gamebar walking${this.festival ? ' three' : ''}">
         <span class="score" id="walkBerries">🍓 0</span>
         ${this.festival ? '<span class="score" id="walkFlakes">❄️ 0</span>' : ''}
         <span class="score" id="walkDist" style="color:var(--ink)">🐾 0 m</span>
@@ -333,6 +333,8 @@ export const walk = {
         const sy = this.pathY + o.y - 16 * u;
         this.objects.splice(i, 1);
         this.berries += 1;
+        // In the bag straight away: a phone call, or iOS closing the app, can't lose them.
+        game.state.berries += 1;
         audio.coin();
         haptic('soft');
         fx.sparkles(sx, sy, 4, 16);
@@ -470,8 +472,14 @@ export const walk = {
     this.ended = true;
     const { u } = game.view;
     const metres = Math.floor(this.dist / (METRE * u));
-    const result = walked(game.state, metres, this.berries, this.muddy, game.now());
+    const result = walked(game.state, metres, 0, this.muddy, game.now());
     save();
+    // Shown once home, however the sheet below is closed. What the festival's snowflakes earned comes after.
+    owe(() => {
+      celebrate(result);
+      this.rewards.forEach((r, i) => setTimeout(() => game.ui.festivalReward?.(r), 1000 + i * 400));
+    });
+    did('walk', ...(this.muddy ? ['mud'] : []));
     roundDone({ metres });
     const s = game.state;
     const name = esc(s.pet.name);
@@ -484,13 +492,10 @@ export const walk = {
       </div>
       <p>${this.muddy ? `${name} is covered in mud and has never been happier. Bath time?` : metres > 60 ? `${name} is tired out in the best way.` : `${name} would have happily gone further.`}</p>
       <div style="height:8px"></div>
-      <button class="btn" id="walkDone">Back home</button>`);
+      <button class="btn" id="walkDone">Back home</button>`, { onDismiss: () => fadeTo(home) });
     document.getElementById('walkDone').addEventListener('click', () => {
       game.ui.hideSheet();
       fadeTo(home);
-      setTimeout(() => celebrate(result), 600);
-      // What the festival's snowflakes earned on the way, once home.
-      this.rewards.forEach((r, i) => setTimeout(() => game.ui.festivalReward?.(r), 1600 + i * 400));
     });
   },
 

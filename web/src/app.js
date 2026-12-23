@@ -1,9 +1,9 @@
 // Starts the game: bakes what's needed, picks the first scene, runs the frame loop and sends touches to
 // whichever scene is on stage.
 import { audio } from './audio.js';
-import { BREEDS, BREED_IDS, parseLook } from './catalog.js';
+import { BREEDS, BREED_IDS, FOODS, TASTES, parseLook } from './catalog.js';
 import { FESTIVAL_KIND, FESTIVAL_VERSION, refreshFestival } from './festival.js';
-import { applySettings, checkDaily, game, goTo, initGame, makePet, measure, save, tickState } from './game.js';
+import { applySettings, checkDaily, game, goTo, initGame, makePet, measure, save, screenSize, tickState } from './game.js';
 import { home } from './scenes/home.js';
 import { hatch } from './scenes/hatch.js';
 import { makeover } from './scenes/makeover.js';
@@ -21,7 +21,8 @@ import { ui } from './ui/hud.js';
 import { fadeTo } from './game.js';
 import { on, ready, setKeepAwake, setPetName, startMotion } from './platform.js';
 import { adopt, stageOf, trait } from './state.js';
-import { clamp } from './util.js';
+import { DREAM_IDS, MEMORY_IDS, writeMemories } from './story.js';
+import { clamp, dayNumber } from './util.js';
 
 const canvas = document.getElementById('stage');
 const params = new URLSearchParams(location.search);
@@ -49,7 +50,7 @@ const actions = {
     const best = (k, unit) => (s.best[k] ? `<span class="best">Best: ${s.best[k]}${unit}</span>` : '');
     ui.sheet(`${ui.head("Let's play!")}
       <button class="play-card" data-action="startGame" data-game="fetch"><span class="art">🎾</span><span><b>Fetch</b><small>Flick the ball. ${name} brings it back.</small>${best('fetch', '')}</span></button>
-      <button class="play-card" data-action="startGame" data-game="snack"><span class="art">🍩</span><span><b>Snack Drop</b><small>Slide to catch the good stuff. Watch out for broccoli.</small>${best('snack', '')}</span></button>
+      <button class="play-card" data-action="startGame" data-game="snack"><span class="art">🍩</span><span><b>Snack Drop</b><small>Slide to catch the good stuff. Watch out for the ${FOODS[TASTES[s.pet.breed].hate].name.toLowerCase()}!</small>${best('snack', '')}</span></button>
       <button class="play-card" data-action="startGame" data-game="hide"><span class="art">🙈</span><span><b>Hide and Seek</b><small>${name} hides. You find. Listen for the giggle.</small>${best('hide', '')}</span></button>`);
   },
   startGame: (el) => {
@@ -169,6 +170,17 @@ function applyDemo() {
   if (params.has('neck')) p.outfit.neck = params.get('neck');
   s.berries = Number(params.get('berries') ?? 240);
   s.foodsTried = ['apple', 'carrot', 'cookie'];
+  // ?book=1: a pet that has been here a while, with a book to show.
+  if (params.has('book')) {
+    Object.assign(s.totals, { fed: 64, washed: 9, played: 22, walked: 12, talked: 5, photos: 6, wishDays: 4 });
+    s.foodsTried.push(TASTES[breed].love);
+    s.owned.outfits = ['partyhat'];
+    s.streak = 8;
+    s.dreams = Object.fromEntries(DREAM_IDS.slice(0, 13).map((id) => [id, game.now()]));
+    p.xp = 1900;
+    writeMemories(s, game.now());
+    MEMORY_IDS.filter((id) => s.memories[id]).forEach((id, i, all) => { s.memories[id].at = game.now() - (all.length - i) * 2 * 86400000; });
+  }
   if (!params.has('sound')) {
     s.settings.sound = false;
     s.settings.music = false;
@@ -180,6 +192,9 @@ function start() {
   const state = game.state;
   // A visit link (visit.js): the friend's pet first, whether or not this player has one yet.
   const visiting = !demo && visitFromHash(location.hash);
+  // A pet from before 1.6 gets its book, with everything it has already done in it.
+  const newBook = state.pet && !state.memories;
+  if (newBook) writeMemories(state, game.now(), { quiet: true });
   if (visiting) {
     if (state.pet) {
       tickState();
@@ -191,6 +206,7 @@ function start() {
   } else {
     tickState();
     makePet();
+    if (newBook && !demo) ui.newBook();
     goTo(demoScene() ?? home, { greet: !demo });
     if (!demo) {
       const visit = checkDaily();
@@ -214,18 +230,32 @@ function demoScene() {
 
 let resizeTimer = 0;
 
-/** Lays everything out again once the screen has stopped changing size. */
+/**
+ * Lays everything out again once the screen has stopped changing size. The keyboard opening or closing says "resize"
+ * too, and changes nothing of the picture: laid out again for that, the pet waiting for its name jumped.
+ */
 function remeasure() {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     resizeTimer = 0;
+    const was = JSON.stringify(game.view);
     measure();
-    game.scene?.resize?.();
+    if (JSON.stringify(game.view) !== was) game.scene?.resize?.();
   }, 120);
 }
 
 let last = performance.now();
 let tickIn = 1;
+
+/** Midnight came with the game open: the new day's stamp, at home or once back there, and nothing else going on. */
+function newDay() {
+  const today = dayNumber(game.now());
+  if (today === day || game.scene !== home) return;
+  day = today;
+  const visit = checkDaily();
+  if (visit) ui.untilQuiet().then(() => ui.daily(visit));
+}
+let day = null;
 
 function frame(now) {
   requestAnimationFrame(frame);
@@ -243,13 +273,17 @@ function frame(now) {
     tickState();
     ui.refresh();
     save();
+    newDay();
     const scene = game.scene;
-    if (scene === home && home.inBed && game.state.pet && !game.state.pet.asleep) home.wake();
+    // Rested, it wakes by itself. Only a pet still lying asleep: one already getting up takes longer than a
+    // second, and up to 1.5.2 this started its yawn again every second, so it never left its bed.
+    if (scene === home && game.pet?.asleep && game.state.pet && !game.state.pet.asleep) home.wake();
   }
 
   // A turn of the screen, or an iPhone Duo opening, can end without a resize event at its final size (seen
   // as a square room on an open Duo): if the size has moved, lay out again.
-  if (!resizeTimer && (window.innerWidth !== game.view.w || window.innerHeight !== game.view.h)) remeasure();
+  const [w, h] = screenSize();
+  if (!resizeTimer && (w !== game.view.w || h !== game.view.h)) remeasure();
 
   const scene = game.scene;
   if (!scene) return;

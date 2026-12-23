@@ -3,7 +3,7 @@
 import { APP_STORE, appStoreLink } from '../appstore.js';
 import { audio } from '../audio.js';
 import { BREEDS, FOODS, FOOD_IDS, OUTFITS, OUTFIT_IDS, ROOMS, ROOM_IDS, coatOf } from '../catalog.js';
-import { applySettings, askForRatingNicely, celebrate, defineRoomArt, game, grewUpAndCheered, save } from '../game.js';
+import { applySettings, askForRatingNicely, celebrate, defineRoomArt, did, game, grewUpAndCheered, owing, save } from '../game.js';
 import { foodThumb } from '../bake/food.js';
 import { OUTFIT_ART } from '../bake/outfits.js';
 import { festivalNow, festivalSettings, festivalSoon, festivalState, walkFlakesLeft, windowFlakeDue } from '../festival.js';
@@ -11,12 +11,14 @@ import { allowNotificationBanners, answerNotificationOffer, canOfferNotification
 import { visitLink } from '../visit.js';
 import { ageDays, buyOutfit, buyRoom, levelOf, levelProgress, mood, stageOf, tasteOf, trait, useRoom, wear } from '../state.js';
 import { dayNumber } from '../util.js';
+import { bookUi } from './book.js';
 
 const root = () => document.getElementById('ui');
 const $ = (sel) => root().querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const WANTS = { hungry: 'feed', dirty: 'wash', bored: 'play', sleepy: 'sleep', lonely: null };
+const FESTIVAL_BUTTON = '<button class="side-btn festival" data-action="festival" aria-label="Snow Festival">❄️</button>';
 
 const outfitThumbs = new Map();
 
@@ -25,8 +27,8 @@ function outfitThumb(id) {
   return outfitThumbs.get(id);
 }
 
-/** "14 Jan", from Unix seconds. */
-const dateText = (secs) => new Date(secs * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+/** "14 Jan", from Unix seconds, for inside a sentence: "14. Jan." loses the full stop it would end with. */
+const dateText = (secs) => new Date(secs * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }).replace(/\.$/, '');
 
 export const SITE = 'https://bitfold.9io.ai/pockling/';
 
@@ -84,7 +86,7 @@ export const ui = {
     .map(([k, ico, c, label]) => `<div class="ring" data-need="${k}" style="--c:${c}" role="img" aria-label="${label}"><span>${ico}</span></div>`).join('')}
         </div>
         <div id="side">
-          ${festivalNow(game.now()) ? '<button class="side-btn festival" data-action="festival" aria-label="Snow Festival">❄️</button>' : ''}
+          ${festivalNow(game.now()) ? FESTIVAL_BUTTON : ''}
           <button class="side-btn" data-action="talk" aria-label="Talk to your pet" id="talkBtn">🎤</button>
           <button class="side-btn" data-action="photo" aria-label="Take a photo">📸</button>
           <button class="side-btn" data-action="closet" aria-label="Closet">👒</button>
@@ -92,14 +94,15 @@ export const ui = {
         <nav id="dock">
           ${[['feed', '🍎', 'Feed'], ['wash', '🛁', 'Wash'], ['play', '🎾', 'Play'], ['walk', '🐾', 'Walk'], ['sleep', '🌙', 'Sleep']]
     .map(([a, ico, label]) => `<button class="dock-btn" data-action="${a}" data-dock="${a}"><span class="ico">${ico}</span>${label}</button>`).join('')}
-        </nav>`;
+        </nav>
+        ${this.wishPill()}`;
       this.refresh();
     } else if (mode === 'asleep') {
       const name = esc(game.state.pet.name);
       layer.innerHTML = `
         ${this.topbar()}
         <div id="bedtime">
-          <p>Shhh… ${name} is fast asleep</p>
+          <p>Shhh… ${name} is fast asleep<small id="sleepNote"></small></p>
           <button class="btn alt" data-action="wake">☀️ Wake up</button>
         </div>`;
       this.refresh();
@@ -144,6 +147,12 @@ export const ui = {
       ring.classList.toggle('low', v < 30);
       ring.setAttribute('aria-label', `${ring.getAttribute('aria-label').split(':')[0]}: ${v} percent`);
     }
+    this.refreshWish();
+    const note = $('#sleepNote');
+    if (note) {
+      const text = this.sleepNote();
+      if (note.textContent !== text) note.textContent = text;
+    }
     const want = WANTS[mood(p)];
     for (const b of root().querySelectorAll('.dock-btn')) b.classList.toggle('want', b.dataset.dock === want);
   },
@@ -165,7 +174,9 @@ export const ui = {
   banner(html, { onClose, tall = false } = {}) {
     const wrap = document.createElement('div');
     wrap.className = 'banner-wrap';
-    wrap.innerHTML = `<div class="banner${tall ? ' tall' : ''}">${html}</div>`;
+    // What a tall card says has a box of its own: on an iPhone Duo standing like a laptop it goes in two columns
+    // (style.css), and the card around it scrolls.
+    wrap.innerHTML = `<div class="banner${tall ? ' tall' : ''}">${tall ? `<div class="cols">${html}</div>` : html}</div>`;
     $('#banners').append(wrap);
     const close = (by = null) => {
       wrap.remove();
@@ -231,13 +242,16 @@ export const ui = {
 
   // ── Sheets ──
 
-  sheet(html) {
+  /** A menu that slides up. onDismiss is for closing it by the ✕ or a tap outside, rather than by one of its buttons. */
+  sheet(html, { onDismiss } = {}) {
     this.hideSheet();
     const wrap = document.createElement('div');
     wrap.id = 'sheet-wrap';
     wrap.innerHTML = `<div class="sheet">${html}</div>`;
     wrap.addEventListener('click', (e) => {
-      if (e.target === wrap || e.target.closest('[data-close]')) this.hideSheet();
+      if (e.target !== wrap && !e.target.closest('[data-close]')) return;
+      this.hideSheet();
+      onDismiss?.();
     });
     $('#sheets').append(wrap);
     return wrap;
@@ -283,8 +297,7 @@ export const ui = {
   }).join('')}
       </div>`;
     root().append(tray);
-    $('#dock')?.style.setProperty('visibility', 'hidden');
-    $('#side')?.style.setProperty('visibility', 'hidden');
+    for (const id of ['#dock', '#side', '#wish']) $(id)?.style.setProperty('visibility', 'hidden');
     tray.querySelector('[data-tray-close]').addEventListener('click', () => this.hideTray());
     this.watchTray(tray.querySelector('.tray-row'));
   },
@@ -349,8 +362,7 @@ export const ui = {
 
   hideTray() {
     $('#tray')?.remove();
-    $('#dock')?.style.removeProperty('visibility');
-    $('#side')?.style.removeProperty('visibility');
+    for (const id of ['#dock', '#side', '#wish']) $(id)?.style.removeProperty('visibility');
   },
 
   // ── Menu ──
@@ -358,6 +370,7 @@ export const ui = {
   on_menu() {
     const s = game.state;
     this.sheet(`${this.head('Menu')}
+      <button class="row" data-action="book"><span>📔 ${esc(s.pet.name)}'s book<small>Your memories together, and its dreams</small></span><span>›</span></button>
       <button class="row" data-action="stamps"><span>📖 Stamp book<small>${s.streak} day streak</small></span><span>›</span></button>
       <button class="row" data-action="closet"><span>👒 Closet<small>Hats, glasses, scarves</small></span><span>›</span></button>
       <button class="row" data-action="makeover"><span>✨ Makeover<small>New colours, ears, tail, even wings</small></span><span>›</span></button>
@@ -507,7 +520,7 @@ export const ui = {
   quiet() {
     const scene = game.scene;
     return Boolean(scene?.offersNotifications && this.mode === 'home' && !scene.talk && !game.state.pet?.asleep
-      && !this.sheetOpen && !$('#tray') && !$('#banners').children.length);
+      && !owing() && !this.sheetOpen && !$('#tray') && !$('#banners').children.length);
   },
 
   /** Waits for quiet(), looking every 0.7 seconds for up to 14: true once it is, false if it never was. */
@@ -647,6 +660,7 @@ export const ui = {
       onClose: (by) => {
         if (by?.dataset.go !== 'wear') return;
         if (s.pet.outfit[item.slot] !== outfit) wear(s, outfit);
+        did('wear');
         save(true);
         game.pet?.squash(0.1);
         game.actor?.relax('happy');
@@ -655,9 +669,17 @@ export const ui = {
     });
   },
 
-  /** The festival started or ended while the game was open: the ❄️ button follows. */
+  /**
+   * The festival started or ended while the game was open: home's ❄️ button follows. This runs each time the app
+   * comes back to the screen, so nothing else may change: a walk, the bath or a game is still going on, or the food
+   * tray is open.
+   */
   festivalChanged() {
-    if (this.mode === 'home' && !document.getElementById('sheet-wrap')) this.show('home');
+    const side = $('#side');
+    if (!side) return;
+    const button = side.querySelector('[data-action="festival"]');
+    if (!festivalNow(game.now())) button?.remove();
+    else if (!button) side.insertAdjacentHTML('afterbegin', FESTIVAL_BUTTON);
   },
 
   on_closetTab(el) {
@@ -676,6 +698,7 @@ export const ui = {
       audio.coin();
     }
     wear(s, id);
+    if (s.pet.outfit[item.slot] === id) did('wear');
     const c = game.pet?.anchors.top;
     if (c) {
       game.fx.sparkles(c[0] + (game.scene?.pan?.x ?? 0), c[1] + 20 + (game.scene?.lift?.x ?? 0), 8, 50);
@@ -741,7 +764,8 @@ export const ui = {
         <div class="stat"><b>${s.totals.walked}</b><span>walks</span></div>
         <div class="stat"><b>${s.totals.played}</b><span>games</span></div>
       </div>
-      <button class="btn" data-action="photo">📸 Take a photo to share</button>
+      <button class="btn" data-action="book">📔 Open ${esc(p.name)}'s book</button>
+      <button class="btn alt" data-action="photo">📸 Take a photo to share</button>
       <button class="btn alt" data-action="sendVisit">💌 Send ${esc(p.name)} to visit a friend</button>`);
     return wrap;
   },
@@ -755,5 +779,7 @@ export const ui = {
     else if (how === 'failed') this.toast("Couldn't share the link this time");
   },
 };
+
+Object.assign(ui, bookUi);
 
 export { celebrate, isNative };

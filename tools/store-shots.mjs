@@ -156,6 +156,16 @@ const pressGlass = (pet) => async (d) => {
 // needs it says so in its `init`.
 const APP = 'window.webkit = { messageHandlers: { pockling: { postMessage() {} } } };';
 
+// The pictures stay up long after a live event ends, so none is on in them, whatever the games service lists today. A
+// moment that wants one asks for it (?festival=on, below).
+const NO_EVENT = `window.NINEIO_LIVE = { app: 'pockling', events: [] };`;
+// The app's page can't be told anything before it loads. What it finds there is the last list it was given
+// (web/src/nineio-live.js): an empty one, from just now, so it doesn't ask for another.
+const NO_EVENT_IN_APP = `for (const dev of ['', '.dev']) localStorage.setItem('9io.live.pockling' + dev, JSON.stringify({ at: Date.now(), events: [] }));`;
+
+// Tucked in at 4:23, the pet says it wakes at about 7:30. By the game's own clock: ?hour= only sets the light.
+const BEDTIME = `__game.fakeNow = new Date().setHours(4, 23, 0, 0);`;
+
 /** The Snow Festival at home (1.4.1, festival.js): snow past the window and today's snowflake waiting there. */
 const snowHome = (pet, hour = 10) => async (d) => {
   await open(d, `demo=home&${pet}&hour=${hour}&days=12&tummy=85&love=90&fun=80&energy=90&clean=95&festival=on`);
@@ -296,7 +306,7 @@ const MOMENTS = {
   /** Tucked in under the star projector. */
   async sleep(d) {
     await open(d, 'demo=home&breed=puppling&coat=honey&hour=21&days=12&tummy=80&love=90&fun=80&energy=25&clean=95');
-    await d.js(`T.scene.idleIn = 1e9; T.scene.sleep(); __run(7)`);
+    await d.js(`${BEDTIME} T.scene.idleIn = 1e9; T.scene.sleep(); __run(7)`);
     await d.sleep(900);
     // The bed is off to one side: the pet comes in towards the middle.
     await zoom(d, 1.6, `(() => { const c = __game.pet.anchors.center; return [c[0], c[1], __game.view.w / 2, c[1]]; })()`);
@@ -441,13 +451,55 @@ const MOMENTS = {
     await d.open('web/', 2500);
     await d.js(HOLD);
     const egg = await d.js(`(() => { const e = T.scene.eggs[0]; return [e.x, e.y]; })()`);
-    await d.js(`T.tap(${egg[0]}, ${egg[1]}); T.click('#hatchBtn'); __run(2)`);
+    await d.js(`T.tap(${egg[0]}, ${egg[1]}); __run(2)`);
     const w = await d.js(`T.scene.spot()`);
-    for (let i = 0; i < 6; i++) await d.js(`T.tap(${w[0]}, ${w[1]}); __run(0.25)`);
+    for (let i = 0; i < 9; i++) await d.js(`T.scene.phase === 'crack' && T.tap(${w[0]}, ${w[1]}); __run(0.3)`);
     await d.js(`__run(6)`);
     await d.waitFor(`document.getElementById('studioDone')`);
-    await d.js(`T.click('[data-tab="ears"]'); T.click('[data-ears="bunling"]'); T.click('[data-tab="tail"]'); T.click('[data-tail="foxling"]'); T.click('[data-tab="wings"]'); T.click('[data-wings="yes"]'); T.click('[data-tab="mark"]'); T.click('[data-mark="socks"]'); T.click('[data-tab="colour"]'); T.click('[data-palette="bunling.lilac"]'); __run(3)`);
+    await d.js(`T.click('[data-tab="ears"]'); T.click('[data-ears="bunling"]'); T.click('[data-tab="tail"]'); T.click('[data-tail="foxling"]'); T.click('[data-tab="wings"]'); T.click('[data-wings="yes"]'); T.click('[data-tab="mark"]'); T.click('[data-mark="socks"]'); T.click('[data-tab="colour"]'); T.click('[data-palette="bunling.lilac"]')`);
+    // The game measures the room between its title and its panel on the next frame, and the pet goes where it fits.
     await d.sleep(300);
+    await d.js(`__run(3)`);
+    // Closer, as far as its ears stay under the title: on an iPad it's that close already.
+    await d.js(`(async () => {
+      const { reachOf } = await import('./src/fold.js');
+      const s = T.scene;
+      const tall = (reachOf(__game.state.hatching).up * s.actor.scale * s.pet.stage.scale) / 1.05;
+      const under = document.querySelector('.studio-top').getBoundingClientRect().bottom + 10;
+      const z = Math.min(1.3, (s.actor.y - under) / tall);
+      if (z > 1.02) __zoomFit(z, s.actor.x, s.actor.y);
+    })()`);
+  },
+
+  /** 1.6: a finger on the shell, and who's inside coming to it. */
+  async egg(d) {
+    await d.open('web/', 2500);
+    await d.js(HOLD);
+    await d.js(`__run(1); (() => { const e = T.scene.eggs[1]; T.tap(e.x, e.y); })(); __run(1.2)`);
+    const w = await d.js(`T.scene.spot()`);
+    await d.js(`T.down(${w[0] + 20}, ${w[1] + 20}); __run(1.9)`);
+    await d.sleep(300);
+    // Closer, and a little lower, in the middle of what the frame shows. The words about its kind would run off the bottom.
+    await d.js(`document.querySelector('.egg-blurb').style.visibility = 'hidden'; __zoomFit(1.5, ${w[0]}, ${w[1]}, ${w[0]}, ${w[1]} + 0.04 * __game.view.h)`);
+    // On a Duo standing like a laptop it grows from where it stands: under its title, and clear of the crease.
+    await d.js(`(() => { const c = __game.view.crease; if (c && !c.vertical) __zoom(1.3, ${w[0]}, c.a - 40); })()`);
+  },
+
+  /** 1.6: up from its sleep, it tells its dream. */
+  async dream(d) {
+    await d.open('web/?demo=home&breed=kitling&coat=peach&hour=8&days=8&book=1');
+    await d.js(HOLD);
+    await d.js(`__run(1); __game.ui.dreamCard('ball', '<p class="dream-more">Dream 13 of 24 for the book · +8 berries 🍓</p>')`);
+    await d.sleep(900);
+  },
+
+  /** 1.6: the book of memories. */
+  async book(d) {
+    await d.open('web/?demo=home&breed=kitling&coat=peach&hour=11&days=8&book=1&neck=scarf');
+    await d.js(HOLD);
+    await d.js(`__run(0.5); __game.ui.on_book()`);
+    await d.waitFor(`document.querySelectorAll('.page .photo img').length >= 10`, 60000);
+    await d.sleep(600);
   },
 
   /** The egg bursting open. */
@@ -455,9 +507,9 @@ const MOMENTS = {
     await d.open('web/', 2500);
     await d.js(HOLD);
     const egg = await d.js(`(() => { const e = T.scene.eggs[1]; return [e.x, e.y]; })()`);
-    await d.js(`T.tap(${egg[0]}, ${egg[1]}); T.click('#hatchBtn'); __run(2)`);
+    await d.js(`T.tap(${egg[0]}, ${egg[1]}); __run(2)`);
     const w = await d.js(`[__game.view.w / 2, __game.view.h * 0.46]`);
-    for (let i = 0; i < 6; i++) await d.js(`T.tap(${w[0]}, ${w[1]}); __run(0.25)`);
+    for (let i = 0; i < 12 && (await d.js(`T.scene.phase`)) === 'crack'; i++) await d.js(`T.tap(${w[0]}, ${w[1]}); __run(0.25)`);
     await d.js(`__run(1.3)`);
   },
 };
@@ -470,7 +522,7 @@ const dpr = Number(dprArg ?? device.dpr);
 // On the simulator, every moment but the kinds, which are the phone's.
 const all = Object.keys(MOMENTS).filter((m) => !device.sim || m !== 'kinds');
 if (device.sim && !process.env.DUO) throw new Error('DUO=<simulator udid> says which iPhone Duo simulator to use');
-const run = device.sim ? (fn) => simDrive({ udid: process.env.DUO, display: device.display, outDir: out }, fn) : (fn, init) => drive({ ...device, dpr, outDir: out, quiet: true, init }, fn);
+const run = device.sim ? (fn) => simDrive({ udid: process.env.DUO, display: device.display, outDir: out, before: NO_EVENT_IN_APP }, fn) : (fn, init = '') => drive({ ...device, dpr, outDir: out, quiet: true, init: NO_EVENT + init }, fn);
 for (const name of names.length ? names : all) {
   const t0 = Date.now();
   let saved;

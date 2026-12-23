@@ -74,7 +74,8 @@ export async function drive(options, fn) {
   const proc = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
     '--headless=new', `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, '--remote-allow-origins=*',
     '--no-first-run', '--no-default-browser-check', '--hide-scrollbars', '--mute-audio', '--autoplay-policy=no-user-gesture-required',
-    '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist',
+    // GL=metal uses the Mac's own graphics chip: much quicker, and it leaves the processor alone.
+    ...(process.env.GL === 'metal' ? ['--use-angle=metal'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader']), '--ignore-gpu-blocklist',
     ...(media ? ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] : []),
     'about:blank',
   ], { stdio: 'ignore' });
@@ -99,7 +100,8 @@ export async function drive(options, fn) {
   let seq = 0;
   const pending = new Map();
   const errors = [];
-  const noise = /favicon|navigator\.vibrate|icon\.png|og\.jpg/;
+  // The list of live events is asked for over the internet, and the game goes on without it.
+  const noise = /favicon|navigator\.vibrate|icon\.png|og\.jpg|net::ERR_\w+ https:\/\/9io\.ai\/games-api\//;
   ws.onmessage = ({ data }) => {
     const m = JSON.parse(data);
     let text = null;
@@ -139,7 +141,7 @@ export async function drive(options, fn) {
         throw new Error(`${e.message}\n${errors.join('\n')}`);
       });
       await sleep(wait);
-      await api.js(HELPERS);
+      await api.js(`${HELPERS}; 0`);
     },
     /** A screenshot of the page as it stands, as fast as it can go. */
     async capture(file, quality = 92) {
@@ -150,9 +152,22 @@ export async function drive(options, fn) {
     transparent() {
       return send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
     },
+    /** The page's memory in MB once the rubbish is out, and how many elements it holds. */
+    async memory() {
+      await send('HeapProfiler.collectGarbage');
+      const { result } = await send('Runtime.getHeapUsage');
+      const { result: dom } = await send('Memory.getDOMCounters');
+      return { mb: Math.round((result.usedSize / 1048576) * 10) / 10, nodes: dom.nodes };
+    },
     /** Opens a page that isn't the game. */
     async rawOpen(path) {
       await send('Page.navigate', { url: new URL(path, base).href });
+    },
+    /** Another size for the page, as when its device is turned. */
+    turn: (w, h) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: false }),
+    /** A real press at a point, which the browser takes through all its steps: pressed, focus, released, click. */
+    async press(x, y) {
+      for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
     },
     /** Waits until an expression is true in the page. */
     async waitFor(expression, timeout = 15000) {

@@ -43,6 +43,7 @@ html, body {
   position: fixed;
   inset: 0;
   width: 100vw;
+  height: 100vh; /* For browsers from before dvh (the website). */
   height: 100dvh;
   display: block;
   touch-action: none;
@@ -133,6 +134,10 @@ button:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px;
   gap: 8px;
 }
 .spacer { flex: 1; }
+/* On the narrowest screens a long name gives way, never the buttons beside it. */
+#topbar > .chip:first-child { min-width: 0; }
+.level-heart, .berry-chip, .round, .close { flex: none; }
+.sheet h2, .banner h2, .banner .btn, #hatch-top h1 { overflow-wrap: anywhere; }
 
 .chip {
   display: inline-flex;
@@ -374,6 +379,7 @@ button:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px;
 }
 #sheet-wrap.still, #sheet-wrap.still .sheet { animation: none; }
 .sheet {
+  max-height: 86vh;
   max-height: 86dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -646,7 +652,7 @@ button:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px;
   font-weight: 800; letter-spacing: 0.05em; }
 .banner .note-quiet { margin: 8px 0 0; font-size: 12px; }
 /* A taller card (the notification card with its preview): higher up, and it scrolls on a short screen. */
-.banner.tall { top: max(12px, min(18%, calc(100% - 600px))); max-height: calc(100% - 24px - var(--safe-b)); overflow-y: auto; }
+.banner.tall { --top: max(12px, min(18%, calc(100% - 600px))); top: var(--top); max-height: calc(100% - var(--top) - 12px - var(--safe-b)); overflow-y: auto; }
 
 /* Bedtime strip and game bars. */
 #bedtime {
@@ -679,6 +685,17 @@ button:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px;
   font-size: 18px;
   font-weight: 900;
   color: #c2355f;
+  white-space: nowrap;
+}
+/* A walk's berries, metres and the Snow Festival's snowflakes, on one line beside Home however far it goes. */
+@media (max-width: 429px) {
+  .gamebar.three { gap: 5px; }
+  .gamebar.three .score { padding: 8px 10px; font-size: 16px; }
+}
+@media (max-width: 374px) {
+  .gamebar.walking { gap: 4px; }
+  .gamebar.walking .score { padding: 8px; font-size: 14px; }
+  .gamebar.walking .chip { font-size: 13px; }
 }
 .hint {
   position: absolute;
@@ -738,7 +755,7 @@ button:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px;
   padding: 0 18px calc(var(--safe-b) + 22px);
   text-align: center;
 }
-#hatch h1 { margin: 0 0 4px; font-size: 27px; font-weight: 900; color: var(--ink); }
+#hatch h1 { margin: 0 0 4px; font-size: 27px; font-weight: 900; color: var(--ink); text-wrap: balance; }
 #hatch p { margin: 0 0 14px; color: var(--soft); font-weight: 700; }
 #hatch-top {
   position: absolute;
@@ -896,7 +913,7 @@ button:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px;
   #needs { top: calc(var(--safe-t) + 8px); left: 180px; right: 160px; }
   #dock { max-width: 400px; bottom: calc(var(--safe-b) + 6px); }
   #side { bottom: calc(var(--safe-b) + 8px); flex-direction: row; }
-  .sheet { max-height: 92dvh; }
+  .sheet { max-height: 92vh; max-height: 92dvh; }
 }
 @keyframes toastFade { 0% { opacity: 0; } 8% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
@@ -939,6 +956,18 @@ button:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px;
   max-height: calc(100% - var(--fold-b) - 20px - var(--safe-b));
   overflow-y: auto;
 }
+/* Half the screen is wide and low. The tall cards go side by side there: the picture beside its words (a dream, a
+   page of the book), or the words beside the buttons (reminders). One under the other, the buttons were out of sight. */
+[data-fold="laptop"] .banner.tall { width: min(100% - 32px, 590px); }
+[data-fold="laptop"] .cols { columns: 2; column-gap: 18px; }
+[data-fold="laptop"] .cols > .dream-art { break-after: column; }
+/* On a line of its own, so it stays whole: as a block, WebKit cut its lowest edge off, with the shadow, and drew that at
+   the top of the other column. */
+[data-fold="laptop"] .cols > .big-page { display: inline-block; vertical-align: top; }
+[data-fold="laptop"] .cols > .big-page + * { break-before: column; }
+[data-fold="laptop"] .cols > .big ~ .btn:not(.btn ~ .btn) { break-before: column; }
+[data-fold="laptop"] .cols > .note-preview { margin-bottom: 0; }
+[data-fold="laptop"] .card-preview { width: 150px; }
 
 /* The Snow Festival (web/src/festival.js): the ❄️ button, and its card's snowflakes and rewards. */
 .side-btn.festival { background: linear-gradient(180deg, #f2f9ff, #d4eaff); }
@@ -954,3 +983,107 @@ button:focus-visible { outline: 3px solid var(--pink-deep); outline-offset: 2px;
 /* A visit from a friend's pet (web/src/scenes/visit.js). */
 #hatch.visit .btn + .btn { margin-top: 10px; }
 .visit-open { display: inline-block; margin-top: 12px; padding: 8px 12px; color: var(--soft); font-weight: 800; font-size: 14px; text-decoration: underline; }
+
+/* ── Wishes, dreams and the book (web/src/ui/book.js) ────────────────────────────────────────────── */
+#wish {
+  position: absolute;
+  left: calc(var(--safe-l) + 10px);
+  bottom: calc(var(--safe-b) + 112px);
+  max-width: calc(100% - 90px - var(--safe-l) - var(--safe-r));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 50px;
+  padding: 7px 14px 7px 9px;
+  border-radius: 25px 25px 25px 8px;
+  background: rgba(255, 253, 249, 0.96);
+  box-shadow: var(--shadow);
+  text-align: left;
+  transition: transform 0.12s;
+}
+#wish[hidden] { display: none; }
+#wish:active { transform: scale(0.96); }
+#wish .w-ico { font-size: 25px; line-height: 1; }
+#wish .w-txt { min-width: 0; }
+#wish small { display: block; font-size: 11px; font-weight: 800; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#wish b { display: block; font-size: 14px; line-height: 1.2; font-weight: 900; }
+#wish .w-n { display: flex; gap: 3px; margin-left: 2px; }
+#wish .w-n i { width: 8px; height: 8px; border-radius: 50%; background: #ecd9d2; }
+#wish .w-n i.got { background: var(--pink-deep); }
+#wish.granted { animation: granted 0.7s cubic-bezier(0.2, 1.3, 0.4, 1); }
+@keyframes granted { 0% { transform: scale(1); } 35% { transform: scale(1.09); box-shadow: 0 0 0 6px rgba(255, 194, 71, 0.5), var(--shadow); } 100% { transform: scale(1); } }
+.wish-row .go { margin-left: auto; flex: none; color: #c2355f; font-weight: 900; }
+.wish-row .tick { margin-left: auto; flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: #2c9474; color: #fff; font-weight: 900; }
+.wish-row.got { box-shadow: none; background: #f8efe6; }
+.wish-row:not(button):active { transform: none; }
+
+#bedtime small { text-wrap: balance; display: block; margin-top: 4px; font-size: 13px; font-weight: 700; }
+
+.dream-art { position: relative; height: 172px; margin: -4px -2px 12px; border-radius: 20px; overflow: hidden; background: linear-gradient(180deg, #3b3a86, #8b7bc8); }
+.dream-art img { position: absolute; left: 50%; bottom: 0; width: 172px; height: 172px; transform: translateX(-50%); -webkit-mask-image: radial-gradient(circle at 50% 56%, #000 52%, transparent 70%); mask-image: radial-gradient(circle at 50% 56%, #000 52%, transparent 70%); }
+.dream-art span { position: absolute; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 253, 249, 0.94); animation: drift 4s ease-in-out infinite; }
+.dream-art .d1 { left: 7%; top: 46%; width: 46px; height: 46px; font-size: 25px; }
+.dream-art .d2 { left: 12%; top: 9%; width: 54px; height: 54px; font-size: 30px; animation-delay: -1.3s; }
+.dream-art .d3 { right: 8%; top: 13%; width: 62px; height: 62px; font-size: 35px; animation-delay: -2.4s; }
+@keyframes drift { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+.banner .dream-says { margin: 6px 0 8px; font-size: 17px; line-height: 1.38; color: var(--ink); font-weight: 700; }
+.banner .dream-more { margin: 0 0 14px; font-size: 13px; text-wrap: balance; }
+
+.snap { display: flex; align-items: center; gap: 11px; padding: 7px 16px 7px 7px; border-radius: 16px; background: #fffefb; box-shadow: 0 10px 28px rgba(60, 30, 40, 0.28); text-align: left; animation: snapIn 5.2s ease both; }
+.snap img { width: 58px; height: 58px; border-radius: 9px; }
+.snap small { display: block; font-size: 12px; font-weight: 700; color: var(--soft); }
+.snap b { font-size: 16px; font-weight: 900; }
+@keyframes snapIn { 0% { opacity: 0; transform: translateY(-26px) rotate(-5deg) scale(0.86); } 7% { opacity: 1; transform: translateY(0) rotate(-1.2deg) scale(1); } 92% { opacity: 1; transform: translateY(0) rotate(-1.2deg); } 100% { opacity: 0; transform: translateY(-10px) rotate(-1.2deg); } }
+
+.pages { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px 12px; padding: 4px 2px; }
+.page { display: block; padding: 8px 8px 11px; border-radius: 12px; background: #fffefb; box-shadow: 0 4px 14px rgba(80, 40, 50, 0.14); text-align: center; }
+button.page:nth-child(odd) { transform: rotate(-1.1deg); }
+button.page:nth-child(even) { transform: rotate(0.9deg); }
+button.page:active { transform: scale(0.97); }
+.page .photo { position: relative; display: block; aspect-ratio: 1; border-radius: 7px; overflow: hidden; background: linear-gradient(180deg, #fff0dd, #ffd9de); }
+.page .photo img { display: block; width: 100%; height: 100%; animation: fade 0.25s ease; }
+.page .photo i { position: absolute; right: 6px; top: 5px; font-style: normal; font-size: 22px; line-height: 1; }
+.page b { display: block; margin-top: 8px; font-size: 14px; line-height: 1.2; font-weight: 900; }
+.page small { display: block; margin-top: 2px; font-size: 12px; font-weight: 700; color: var(--soft); }
+.page.none { background: none; box-shadow: inset 0 0 0 2px rgba(120, 80, 90, 0.18); }
+.page.none .photo { background: rgba(120, 80, 90, 0.08); }
+.page.none .photo i { inset: 0; display: grid; place-items: center; font-size: 42px; opacity: 0.42; filter: grayscale(1); }
+.big-page { width: min(60vw, 230px); margin: 2px auto 10px; transform: rotate(-1.5deg); }
+.big-page .photo i { font-size: 32px; }
+.dream-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 9px; margin-top: 10px; }
+.dream-tile { padding: 11px 6px; border-radius: 16px; background: linear-gradient(180deg, #45448f, #655bb0); color: #fff; font-size: 12px; line-height: 1.2; font-weight: 800; text-align: center; }
+.dream-tile span { display: block; margin-bottom: 5px; font-size: 23px; }
+.dream-tile.none { background: rgba(120, 80, 90, 0.09); color: var(--soft); }
+.dream-tile.none span { filter: grayscale(1); opacity: 0.55; }
+
+@media (max-height: 700px) {
+  #wish { min-height: 40px; padding: 4px 12px 4px 8px; }
+  #wish small { font-size: 10.5px; }
+  #wish b { font-size: 13px; }
+  #wish .w-ico { font-size: 21px; }
+}
+@media (max-height: 640px) {
+  #wish { bottom: calc(var(--safe-b) + 90px); min-height: 42px; padding: 4px 12px 4px 7px; }
+  #wish b { font-size: 13px; }
+  .dream-art { height: 130px; }
+  .dream-art img { width: 130px; height: 130px; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  #wish { bottom: calc(var(--safe-b) + 8px); max-width: calc(50% - 215px); }
+  #wish small, #wish .w-n { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dream-art span, #wish.granted { animation: none; }
+  .snap { animation-name: toastFade; }
+}
+/* On an open iPhone Duo there's less floor under the pet, and the card lay over its face. Held like a book, it's on the
+   free page, like every other card. Standing like a laptop, it ends before the pet: long wishes take a second line, and
+   the three dots stand in a column, so the words keep their room. */
+[data-fold="book"] #wish { left: calc(var(--fold-b) + 16px); bottom: calc(var(--safe-b) + 18px); max-width: calc(100% - var(--fold-b) - 90px); }
+[data-fold="laptop"] #wish { max-width: calc(50% - 70px); gap: 7px; padding-right: 12px; }
+[data-fold="laptop"] #wish .w-n { flex-direction: column; margin-left: 0; }
+
+/* The egg you're looking after (web/src/scenes/hatch.js). */
+#hatch-top .egg-hint { min-height: 1.15em; font-size: 24px; }
+#hatch .egg-blurb { text-wrap: balance; max-width: 330px; margin: 0 auto 8px; line-height: 1.35; }
+#hatch .egg-blurb b { color: var(--ink); font-size: 18px; }

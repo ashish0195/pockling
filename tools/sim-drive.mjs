@@ -11,9 +11,11 @@ const BUNDLE = 'app.pockling.Pockling';
 
 /**
  * Opens a driver on the app in simulator `udid` and gives fn the helpers. display picks the screen that
- * shot() captures: simctl's number for it (an iPhone Duo's inner screen is 3, its outer one 1).
+ * shot() captures: simctl's number for it (an iPhone Duo's inner screen is 3, its outer one 1). before is
+ * JavaScript to run each time ahead of the next page, in the one that's being left: what it stores is there
+ * when the new one starts.
  */
-export async function simDrive({ udid, display = null, outDir = '.' }, fn) {
+export async function simDrive({ udid, display = null, outDir = '.', before = '' }, fn) {
   const data = execFileSync('xcrun', ['simctl', 'get_app_container', udid, BUNDLE, 'data']).toString().trim();
   const dir = join(data, 'Library', 'Caches', 'driver');
   mkdirSync(dir, { recursive: true });
@@ -47,7 +49,7 @@ export async function simDrive({ udid, display = null, outDir = '.' }, fn) {
     async open(path, wait = 3000) {
       const url = `${BUNDLE_PAGE}${path.replace(/^web\/?/, '')}`;
       // The page being left is marked, so the new one can't be mistaken for it while it loads.
-      await run(`window.__leaving = true; setTimeout(() => { location.href = ${JSON.stringify(url)}; }, 30); return true;`);
+      await run(`${before}\nwindow.__leaving = true; setTimeout(() => { location.href = ${JSON.stringify(url)}; }, 30); return true;`);
       await sleep(400);
       await api.waitFor('!window.__leaving && window.__game && window.__game.g && window.__game.scene', 30000);
       await sleep(wait);

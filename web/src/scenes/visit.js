@@ -5,7 +5,7 @@ import { appStoreLink } from '../appstore.js';
 import { audio } from '../audio.js';
 import { BREEDS, coatOf } from '../catalog.js';
 import { reachOf } from '../fold.js';
-import { bakeScale, fadeTo, game } from '../game.js';
+import { bakeScale, did, fadeTo, game } from '../game.js';
 import { Pet } from '../pet.js';
 import { haptic, isNative, openLink, track } from '../platform.js';
 import { readVisit } from '../visit.js';
@@ -41,6 +41,7 @@ export const visit = {
     this.pet.settle();
     this.actor.play(this.hello());
     track('visit_open', { from: isNative ? 'app' : 'web', has_pet: String(Boolean(game.state.pet)) });
+    if (game.state.pet) did('visit');
     this.panel();
   },
 

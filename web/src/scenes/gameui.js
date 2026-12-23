@@ -1,6 +1,6 @@
 // What all the mini-games share: the top bar and the end-of-game sheet.
 import { audio } from '../audio.js';
-import { celebrate, fadeTo, game, roundDone, save } from '../game.js';
+import { celebrate, did, fadeTo, game, owe, roundDone, save, settle } from '../game.js';
 import { haptic } from '../platform.js';
 import { played } from '../state.js';
 
@@ -36,6 +36,8 @@ export const setHint = (text) => {
 export function endGame(gameId, title, score, line, again, home) {
   const result = played(game.state, gameId, score, game.now());
   save();
+  owe(() => celebrate(result));
+  did(gameId);
   roundDone({ score });
   audio.fanfare();
   haptic('success');
@@ -49,15 +51,14 @@ export function endGame(gameId, title, score, line, again, home) {
     <p>${line}</p>
     <div style="height:8px"></div>
     <button class="btn" id="gameAgain">Play again</button>
-    <button class="btn alt" id="gameHome">Back home</button>`);
+    <button class="btn alt" id="gameHome">Back home</button>`, { onDismiss: () => fadeTo(home) });
   document.getElementById('gameAgain').addEventListener('click', () => {
     game.ui.hideSheet();
-    celebrate(result);
+    settle();
     fadeTo(again);
   });
   document.getElementById('gameHome').addEventListener('click', () => {
     game.ui.hideSheet();
     fadeTo(home);
-    setTimeout(() => celebrate(result), 600);
   });
 }
